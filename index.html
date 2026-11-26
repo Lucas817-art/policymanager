@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>信用保险保单台账 · 本地查询录入工具</title>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#fff; --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb;
+  --brand:#1d4ed8; --brand2:#2563eb; --ok:#059669; --warn:#d97706; --bad:#dc2626;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header.top{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:20px 16px}
+header.top .wrap{padding:0}
+header.top h1{font-size:20px;margin-bottom:4px}
+header.top p{font-size:13px;opacity:.9}
+.privacy{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:12.5px;padding:8px 16px}
+.privacy b{color:#047857}
+
+/* 全局保单切换条 */
+.policy-bar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:16px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.policy-bar .label{font-size:13px;color:var(--sub);margin-right:4px}
+
+.policy-bar .sel-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.policy-bar .label{font-size:13px;color:var(--sub);white-space:nowrap}
+#policySelect{flex:1;min-width:280px;max-width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px;color:#222}
+.cur-summary.warn-soon{background:#fef9c3;border:1px solid #facc15;border-radius:10px;padding:8px 12px}
+.cur-summary.warn-expired{background:#fee2e2;border:1px solid #ef4444;border-radius:10px;padding:8px 12px}
+.warn-line{margin-top:6px;font-size:13px;font-weight:600}
+.warn-line.soon{color:#713f12}
+.warn-line.expired{color:#b91c1c}
+.st-tag{padding:2px 9px;border-radius:10px;font-size:12px;white-space:nowrap}
+.st-tag.soon{background:#fde047;color:#713f12}
+.st-tag.expired{background:#ef4444;color:#fff}
+tr.row-soon{background:#fef9c3}
+tr.row-expired{background:#fee2e2}
+tr.row-soon td,tr.row-expired td{border-color:#fde68a}
+.cur-summary{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px}
+.cur-summary .pt-tag{padding:2px 9px;border-radius:10px;font-size:12px;white-space:nowrap}
+.pt-tag.dom{background:#fed7aa;color:#b45309}
+.pt-tag.exp{background:#dbeafe;color:#2563eb}
+.cur-summary .muted{color:var(--sub)}
+
+nav.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+nav.tabs button{border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;font-size:14px;cursor:pointer;color:var(--sub)}
+nav.tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+section.page{display:none}
+section.page.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.kv{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kv .k{font-size:12px;color:var(--sub);margin-bottom:3px}
+.kv .v{font-size:14px;word-break:break-word}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#f3f4f6;font-weight:600;white-space:nowrap}
+tr:hover td{background:#f9fafb}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input[type=text],input[type=date],input[type=number],select,textarea{min-width:140px}
+.btn{border:none;border-radius:8px;padding:8px 14px;font-size:13.5px;cursor:pointer}
+.btn.primary{background:var(--brand);color:#fff}
+.btn.ghost{background:#f3f4f6;color:var(--ink)}
+.btn.danger{background:#fee2e2;color:var(--bad)}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;color:#fff}
+.cls-A1{background:#047857}.cls-A2{background:#10b981}.cls-B1{background:#84cc16}
+.cls-B2{background:#a3e635;color:#333}.cls-C1{background:#f59e0b}.cls-C2{background:#fbbf24;color:#333}
+.cls-D1{background:#f97316}.cls-D2{background:#fb923c}.cls-E{background:#ef4444}
+.pill{display:inline-block;background:#eff6ff;color:var(--brand);border-radius:6px;padding:1px 7px;font-size:12px}
+.muted{color:var(--sub);font-size:12.5px}
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;z-index:50;overflow:auto}
+.modal-mask.show{display:flex}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:680px;padding:20px}
+.modal h3{margin-bottom:14px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.form-grid label{font-size:12.5px;color:var(--sub);display:block;margin-bottom:4px}
+.form-grid input,.form-grid select,.form-grid textarea{width:100%}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.term-item{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.term-item summary{cursor:pointer;padding:12px 14px;font-weight:600;background:#f9fafb}
+.term-item .body{padding:12px 14px;font-size:13.5px}
+.rate-result{background:#eff6ff;border:1px dashed var(--brand2);border-radius:12px;padding:16px;text-align:center;margin-bottom:12px}
+.rate-result .big{font-size:28px;font-weight:700;color:var(--brand)}
+.scroll{overflow-x:auto}
+.stat{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.stat b{color:var(--ink)}
+.empty{padding:30px;text-align:center;color:var(--sub)}
+.row-actions{white-space:nowrap}
+.tag-builtin{font-size:11px;color:var(--ok);border:1px solid #a7f3d0;border-radius:6px;padding:1px 6px;margin-left:6px}
+@media(max-width:640px){.form-grid{grid-template-columns:1fr}th,td{padding:6px 7px;font-size:12.5px}#policySelect{min-width:100%}}
+.nowrap{white-space:nowrap}
+#contactTable td:nth-child(2){min-width:64px}
+#contactTable td:nth-child(1){width:1%}
+#contactTable td:nth-child(5){width:1%}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>信用保险保单台账 · 本地查询 / 录入工具</h1>
+    <p>短期出口信用保险综合保险 · 国内贸易信用保险 ｜ 多保单统一查阅与登记</p>
+  </div>
+</header>
+<div class="privacy">🔒 <b>纯本地运行：</b>所有录入与备份数据仅保存在本机浏览器（localStorage），不向任何服务器上传；可随时导出 JSON 文件自行留档或换机导入。</div>
+
+<div class="wrap">
+  <!-- 一键切换保单 -->
+  <div class="policy-bar" id="policyBar"></div>
+
+  <nav class="tabs" id="tabs">
+    <button data-page="overview" class="active">保单概览</button>
+    <button data-page="fee">费率 / 试算</button>
+    <button data-page="country">国家风险分类</button>
+    <button data-page="buyers">买方 / 限额登记</button>
+    <button data-page="terms">特约条款</button>
+    <button data-page="customers">客户台账</button>
+    <button data-page="contacts">通讯录</button>
+    <button data-page="data">数据备份</button>
+  </nav>
+
+  <!-- 概览 -->
+  <section class="page active" id="page-overview"><div id="overviewWrap"></div></section>
+
+  <!-- 费率 -->
+  <section class="page" id="page-fee">
+    <div class="card">
+      <h2>费率速查 / 保费试算</h2>
+      <div class="muted" id="feeNote" style="margin-bottom:10px"></div>
+      <div class="tools">
+        <label>支付方式 <select id="feePay"></select></label>
+        <label>信用期限 <select id="feeTerm"></select></label>
+        <label>国家类别 <select id="feeClass"><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option></select></label>
+        <label>申报金额(USD) <input type="number" id="feeAmt" placeholder="如 100000" style="min-width:150px"></label>
+        <button class="btn primary" id="feeQuery">查询 / 试算</button>
+      </div>
+      <div class="rate-result" id="feeResult">选择条件后点击「查询 / 试算」</div>
+      <div id="feeSingle" style="display:none"><div id="feeSingleBox"></div></div>
+    </div>
+    <div class="card" id="feeTableCard"><h2>本保单费率表（%）</h2><div class="scroll"><table id="feeTable"></table></div></div>
+    <div class="card"><h2>特殊费率</h2><div id="specialRateWrap"></div></div>
+  </section>
+
+  <!-- 国家分类 -->
+  <section class="page" id="page-country">
+    <div class="card">
+      <h2>国家（地区）风险分类 · 2018版</h2>
+      <div class="muted" id="countryNote" style="margin-bottom:10px"></div>
+      <div class="tools">
+        <input type="text" id="countrySearch" placeholder="输入名称 / 代码 / 分类，如 埃及、EGY、C2">
+        <select id="countryFilter"><option value="all">全部</option><option value="country">国家</option><option value="territory">地区</option><option value="china">中国买方/开证行</option></select>
+        <span class="stat" id="countryStat"></span>
+      </div>
+      <div class="scroll"><table id="countryTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 买方登记 -->
+  <section class="page" id="page-buyers">
+    <div class="card">
+      <h2>买方 / 信用限额登记</h2>
+      <div class="tools">
+        <input type="text" id="buyerSearch" placeholder="搜索买方 / 国家 / 备注">
+        <button class="btn primary" id="buyerAdd">＋ 登记买方</button>
+        <span class="stat" id="buyerStat"></span>
+      </div>
+      <div class="scroll"><table id="buyerTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 特约条款 -->
+  <section class="page" id="page-terms">
+    <div class="card"><h2>特约条款及其他约定</h2><div id="termList"></div></div>
+  </section>
+
+  <!-- 客户台账 -->
+  <section class="page" id="page-customers">
+    <div class="card">
+      <h2>客户保单台账</h2>
+      <div class="tools">
+        <input type="text" id="custSearch" placeholder="搜索客户名称 / 保单号">
+        <button class="btn primary" id="custAdd">＋ 新增客户保单</button>
+        <span class="stat" id="custStat"></span>
+      </div>
+      <div class="scroll"><table id="custTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 通讯录 -->
+  <section class="page" id="page-contacts">
+    <div class="card">
+      <h2>通讯录 · 理赔 / 客户联系人</h2>
+      <div class="muted" style="margin-bottom:10px">通讯录为全局共享（不随保单切换）；客户联系人会按单位名称自动匹配已登记保单。原始备份中部分理赔联系人邮箱缺少域名后缀（如 <b>zhaowj_gd@</b>），已按原样保留，可点「编辑」补全。</div>
+      <div class="tools">
+        <input type="text" id="contactSearch" placeholder="搜索姓名 / 单位 / 电话 / 分机 / 邮箱 / 地址">
+        <select id="contactType"><option value="all">全部类型</option><option value="claims">理赔联系人</option><option value="customer">客户联系人</option></select>
+        <button class="btn primary" id="contactAdd">＋ 新增联系人</button>
+        <button class="btn ghost" id="contactExport">⬇ 导出通讯录 JSON</button>
+        <label class="btn ghost" style="cursor:pointer">⬆ 导入通讯录 JSON<input type="file" id="contactImport" accept=".json" hidden></label>
+        <span class="stat" id="contactStat"></span>
+      </div>
+      <div class="scroll"><table id="contactTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 数据备份 -->
+  <section class="page" id="page-data">
+    <div class="card">
+      <h2>本地数据备份 / 恢复</h2>
+      <p class="muted" style="margin-bottom:12px">录入的客户保单与买方记录自动保存在本机浏览器。建议定期导出 JSON 备份；更换设备或清理浏览器前先备份。全程无网络上传。</p>
+      <div class="tools">
+        <button class="btn primary" id="btnExport">⬇ 导出 JSON 备份</button>
+        <label class="btn ghost" style="cursor:pointer">⬆ 导入 JSON 备份<input type="file" id="fileImport" accept=".json" hidden></label>
+        <button class="btn ghost" id="btnReset">恢复内置默认保单</button>
+        <button class="btn danger" id="btnClear">清空全部自录数据</button>
+      </div>
+      <div class="stat" id="dataStat" style="margin-top:10px"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 客户弹窗 -->
+<div class="modal-mask" id="custModal">
+  <div class="modal">
+    <h3 id="custModalTitle">新增客户保单</h3>
+    <div class="form-grid" id="custForm"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close="custModal">取消</button>
+      <button class="btn primary" id="custSave">保存</button>
+    </div>
+  </div>
+</div>
+<!-- 联系人弹窗 -->
+<div class="modal-mask" id="contactModal">
+  <div class="modal">
+    <h3 id="contactModalTitle">新增联系人</h3>
+    <div class="form-grid" id="contactForm"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close="contactModal">取消</button>
+      <button class="btn primary" id="contactSave">保存</button>
+    </div>
+  </div>
+</div>
+<!-- 买方弹窗 -->
+<div class="modal-mask" id="buyerModal">
+  <div class="modal">
+    <h3 id="buyerModalTitle">登记买方 / 限额</h3>
+    <div class="form-grid" id="buyerForm"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close="buyerModal">取消</button>
+      <button class="btn primary" id="buyerSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT = {"reference": {"countries": [{"code": "AFG", "name": "阿富汗", "class": "D2"}, {"code": "ALB", "name": "阿尔巴尼亚", "class": "C1"}, {"code": "DZA", "name": "阿尔及利亚", "class": "C2"}, {"code": "AND", "name": "安道尔", "class": "B1"}, {"code": "AGO", "name": "安哥拉", "class": "D1"}, {"code": "ATG", "name": "安提瓜和巴布达", "class": "C2"}, {"code": "ARG", "name": "阿根廷", "class": "D1"}, {"code": "ARM", "name": "亚美尼亚", "class": "C1"}, {"code": "AUS", "name": "澳大利亚", "class": "A2"}, {"code": "AUT", "name": "奥地利", "class": "A2"}, {"code": "AZE", "name": "阿塞拜疆", "class": "C2"}, {"code": "BHS", "name": "巴哈马", "class": "C1"}, {"code": "BHR", "name": "巴林", "class": "B2"}, {"code": "BGD", "name": "孟加拉国", "class": "C2"}, {"code": "BRB", "name": "巴巴多斯", "class": "B2"}, {"code": "BLR", "name": "白俄罗斯", "class": "C2"}, {"code": "BEL", "name": "比利时", "class": "A2"}, {"code": "BLZ", "name": "伯利兹", "class": "C2"}, {"code": "BEN", "name": "贝宁", "class": "D1"}, {"code": "BTN", "name": "不丹", "class": "D1"}, {"code": "BOL", "name": "玻利维亚", "class": "C2"}, {"code": "BIH", "name": "波斯尼亚和黑塞哥维那", "class": "C1"}, {"code": "BWA", "name": "博茨瓦纳", "class": "B2"}, {"code": "BRA", "name": "巴西", "class": "C2"}, {"code": "BRN", "name": "文莱达鲁萨兰国", "class": "B2"}, {"code": "BGR", "name": "保加利亚", "class": "C1"}, {"code": "BFA", "name": "布基纳法索", "class": "D2"}, {"code": "BDI", "name": "布隆迪", "class": "D2"}, {"code": "KHM", "name": "柬埔寨", "class": "C2"}, {"code": "CMR", "name": "喀麦隆", "class": "D1"}, {"code": "CAN", "name": "加拿大", "class": "A2"}, {"code": "CPV", "name": "佛得角", "class": "C1"}, {"code": "CAF", "name": "中非共和国", "class": "E"}, {"code": "TCD", "name": "乍得", "class": "D2"}, {"code": "CHL", "name": "智利", "class": "B1"}, {"code": "COL", "name": "哥伦比亚", "class": "C2"}, {"code": "COM", "name": "科摩罗", "class": "D2"}, {"code": "COG", "name": "刚果", "class": "D2"}, {"code": "COD", "name": "刚果民主共和国", "class": "D2"}, {"code": "CRI", "name": "哥斯达黎加", "class": "C1"}, {"code": "CIV", "name": "科特迪瓦", "class": "D1"}, {"code": "HRV", "name": "克罗地亚", "class": "B2"}, {"code": "CUB", "name": "古巴", "class": "D2"}, {"code": "CYP", "name": "塞浦路斯", "class": "C1"}, {"code": "CZE", "name": "捷克共和国", "class": "B1"}, {"code": "DNK", "name": "丹麦", "class": "A2"}, {"code": "DJI", "name": "吉布提", "class": "D1"}, {"code": "DMA", "name": "多米尼克", "class": "C1"}, {"code": "DOM", "name": "多米尼加共和国", "class": "C2"}, {"code": "TMP", "name": "东帝汶", "class": "D2"}, {"code": "ECU", "name": "厄瓜多尔", "class": "D1"}, {"code": "EGY", "name": "埃及", "class": "C2"}, {"code": "SLV", "name": "萨尔瓦多", "class": "C2"}, {"code": "GNQ", "name": "赤道几内亚", "class": "D1"}, {"code": "ERI", "name": "厄立特里亚", "class": "D1"}, {"code": "EST", "name": "爱沙尼亚", "class": "B2"}, {"code": "ETH", "name": "埃塞俄比亚", "class": "D1"}, {"code": "FJI", "name": "斐济", "class": "C2"}, {"code": "FIN", "name": "芬兰", "class": "A2"}, {"code": "FRA", "name": "法国", "class": "A2"}, {"code": "GAB", "name": "加蓬", "class": "D1"}, {"code": "GMB", "name": "冈比亚", "class": "D2"}, {"code": "GEO", "name": "格鲁吉亚", "class": "C1"}, {"code": "DEU", "name": "德国", "class": "A2"}, {"code": "GHA", "name": "加纳", "class": "D1"}, {"code": "GRC", "name": "希腊", "class": "C1"}, {"code": "GRD", "name": "格林纳达", "class": "C2"}, {"code": "GTM", "name": "危地马拉", "class": "C2"}, {"code": "GIN", "name": "几内亚", "class": "D2"}, {"code": "GNB", "name": "几内亚比绍", "class": "D2"}, {"code": "GUY", "name": "圭亚那", "class": "C2"}, {"code": "HTI", "name": "海地", "class": "D2"}, {"code": "HND", "name": "洪都拉斯", "class": "D1"}, {"code": "HUN", "name": "匈牙利", "class": "B2"}, {"code": "ISL", "name": "冰岛", "class": "B1"}, {"code": "IND", "name": "印度", "class": "C1"}, {"code": "IDN", "name": "印度尼西亚", "class": "C2"}, {"code": "IRN", "name": "伊朗伊斯兰共和国", "class": "C2"}, {"code": "IRQ", "name": "伊拉克", "class": "D1"}, {"code": "IRL", "name": "爱尔兰", "class": "B1"}, {"code": "ISR", "name": "以色列", "class": "B1"}, {"code": "ITA", "name": "意大利", "class": "B2"}, {"code": "JAM", "name": "牙买加", "class": "C1"}, {"code": "JPN", "name": "日本", "class": "A2"}, {"code": "JOR", "name": "约旦", "class": "C1"}, {"code": "KAZ", "name": "哈萨克斯坦", "class": "C2"}, {"code": "KEN", "name": "肯尼亚", "class": "D1"}, {"code": "KIR", "name": "基里巴斯共和国", "class": "D1"}, {"code": "PRK", "name": "朝鲜民主主义人民共和国", "class": "D2"}, {"code": "KOR", "name": "大韩民国", "class": "B2"}, {"code": "KWT", "name": "科威特", "class": "B2"}, {"code": "KGZ", "name": "吉尔吉斯斯坦", "class": "D2"}, {"code": "LAO", "name": "老挝人民民主共和国", "class": "C2"}, {"code": "LVA", "name": "拉脱维亚", "class": "C1"}, {"code": "LBN", "name": "黎巴嫩", "class": "C2"}, {"code": "LSO", "name": "莱索托", "class": "D1"}, {"code": "LBR", "name": "利比里亚", "class": "D2"}, {"code": "LBY", "name": "阿拉伯利比亚民众国", "class": "D2"}, {"code": "LIE", "name": "列支敦士登", "class": "B1"}, {"code": "LTU", "name": "立陶宛", "class": "B2"}, {"code": "LUX", "name": "卢森堡", "class": "A1"}, {"code": "MKD", "name": "马其顿共和国", "class": "C1"}, {"code": "MDG", "name": "马达加斯加", "class": "D1"}, {"code": "MWI", "name": "马拉维", "class": "D2"}, {"code": "MYS", "name": "马来西亚", "class": "B2"}, {"code": "MDV", "name": "马尔代夫", "class": "C2"}, {"code": "MLI", "name": "马里", "class": "D2"}, {"code": "MLT", "name": "马耳他", "class": "B2"}, {"code": "MHL", "name": "马绍尔群岛", "class": "D2"}, {"code": "MRT", "name": "毛里塔尼亚", "class": "D2"}, {"code": "MUS", "name": "毛里求斯", "class": "B2"}, {"code": "MEX", "name": "墨西哥", "class": "B2"}, {"code": "FSM", "name": "密克罗尼西亚联邦", "class": "D1"}, {"code": "MDA", "name": "摩尔多瓦", "class": "C1"}, {"code": "MCO", "name": "摩纳哥", "class": "B1"}, {"code": "MNG", "name": "蒙古", "class": "D1"}, {"code": "MNE", "name": "黑山共和国", "class": "C2"}, {"code": "MAR", "name": "摩洛哥", "class": "C1"}, {"code": "MOZ", "name": "莫桑比克", "class": "D2"}, {"code": "MMR", "name": "缅甸", "class": "D1"}, {"code": "NAM", "name": "纳米比亚", "class": "C1"}, {"code": "NRU", "name": "瑙鲁", "class": "D1"}, {"code": "NPL", "name": "尼泊尔", "class": "C2"}, {"code": "NLD", "name": "荷兰", "class": "B1"}, {"code": "NZL", "name": "新西兰", "class": "A2"}, {"code": "NIC", "name": "尼加拉瓜", "class": "C2"}, {"code": "NER", "name": "尼日尔", "class": "D2"}, {"code": "NGA", "name": "尼日利亚", "class": "D2"}, {"code": "NOR", "name": "挪威", "class": "A2"}, {"code": "OMN", "name": "阿曼", "class": "B2"}, {"code": "PAK", "name": "巴基斯坦", "class": "D1"}, {"code": "PLW", "name": "帕劳", "class": "D2"}, {"code": "PAN", "name": "巴拿马", "class": "C1"}, {"code": "PNG", "name": "巴布亚新几内亚", "class": "C2"}, {"code": "PRY", "name": "巴拉圭", "class": "C2"}, {"code": "PER", "name": "秘鲁", "class": "C1"}, {"code": "PHL", "name": "菲律宾", "class": "C1"}, {"code": "POL", "name": "波兰", "class": "B2"}, {"code": "PRT", "name": "葡萄牙", "class": "B2"}, {"code": "QAT", "name": "卡塔尔", "class": "B2"}, {"code": "ROU", "name": "罗马尼亚", "class": "B2"}, {"code": "RUS", "name": "俄罗斯联邦", "class": "C2"}, {"code": "RWA", "name": "卢旺达", "class": "D2"}, {"code": "KNA", "name": "圣基茨和尼维斯", "class": "D1"}, {"code": "LCA", "name": "圣卢西亚", "class": "D1"}, {"code": "VCT", "name": "圣文森特和格林纳丁斯", "class": "D1"}, {"code": "WSM", "name": "萨摩亚", "class": "C2"}, {"code": "SMR", "name": "圣马力诺", "class": "B2"}, {"code": "STP", "name": "圣多美和普林西比", "class": "D2"}, {"code": "SAU", "name": "沙特阿拉伯", "class": "B2"}, {"code": "SEN", "name": "塞内加尔", "class": "D1"}, {"code": "SRB", "name": "塞尔维亚共和国", "class": "C1"}, {"code": "SYC", "name": "塞舌尔", "class": "C2"}, {"code": "SLE", "name": "塞拉利昂", "class": "D2"}, {"code": "SGP", "name": "新加坡", "class": "A1"}, {"code": "SVK", "name": "斯洛伐克", "class": "B2"}, {"code": "SVN", "name": "斯洛文尼亚", "class": "B2"}, {"code": "SLB", "name": "所罗门群岛", "class": "D2"}, {"code": "SOM", "name": "索马里", "class": "E"}, {"code": "ZAF", "name": "南非", "class": "C1"}, {"code": "SSD", "name": "南苏丹", "class": "D2"}, {"code": "ESP", "name": "西班牙", "class": "B1"}, {"code": "LKA", "name": "斯里兰卡", "class": "C2"}, {"code": "SDN", "name": "苏丹", "class": "D2"}, {"code": "SUR", "name": "苏里南", "class": "D1"}, {"code": "SWZ", "name": "斯威士兰", "class": "D1"}, {"code": "SWE", "name": "瑞典", "class": "A2"}, {"code": "CHE", "name": "瑞士", "class": "A1"}, {"code": "SYR", "name": "阿拉伯叙利亚共和国", "class": "D2"}, {"code": "TJK", "name": "塔吉克斯坦", "class": "D2"}, {"code": "TZA", "name": "坦桑尼亚联合共和国", "class": "D1"}, {"code": "THA", "name": "泰国", "class": "B2"}, {"code": "TGO", "name": "多哥", "class": "D2"}, {"code": "TON", "name": "汤加", "class": "C2"}, {"code": "TTO", "name": "特利尼达和多巴哥", "class": "C1"}, {"code": "TUN", "name": "突尼斯", "class": "C2"}, {"code": "TUR", "name": "土耳其", "class": "C2"}, {"code": "TKM", "name": "土库曼斯坦", "class": "D1"}, {"code": "TUV", "name": "图瓦卢", "class": "D2"}, {"code": "UGA", "name": "乌干达", "class": "D1"}, {"code": "UKR", "name": "乌克兰", "class": "D1"}, {"code": "ARE", "name": "阿拉伯联合酋长国", "class": "B2"}, {"code": "GBR", "name": "大不列颠及北爱尔兰联合王国", "class": "A2"}, {"code": "USA", "name": "美利坚合众国", "class": "A2"}, {"code": "URY", "name": "乌拉圭", "class": "C1"}, {"code": "UZB", "name": "乌兹别克斯坦", "class": "D1"}, {"code": "VUT", "name": "瓦努阿图", "class": "D1"}, {"code": "VEN", "name": "委内瑞拉", "class": "D2"}, {"code": "VNM", "name": "越南", "class": "C1"}, {"code": "YEM", "name": "也门", "class": "E"}, {"code": "ZMB", "name": "赞比亚", "class": "D1"}, {"code": "ZWE", "name": "津巴布韦", "class": "E"}], "territories": [{"code": "HKG", "name": "香港", "class": "B1"}, {"code": "MAC", "name": "澳门", "class": "B2"}, {"code": "PSE", "name": "巴勒斯坦", "class": "D2"}, {"code": "TWN", "name": "台湾", "class": "B1"}, {"code": "901", "name": "塞卜泰(休达)", "class": "D2"}, {"code": "ESH", "name": "西撒哈拉", "class": "D2"}, {"code": "902", "name": "马约特岛", "class": "D2"}, {"code": "903", "name": "加那利群岛", "class": "D1"}, {"code": "REU", "name": "留尼汪", "class": "B2"}, {"code": "904", "name": "梅利利亚", "class": "D2"}, {"code": "VAT", "name": "梵蒂冈城", "class": "B2"}, {"code": "GIB", "name": "直布罗陀", "class": "C2"}, {"code": "ABW", "name": "阿鲁巴岛", "class": "B2"}, {"code": "905", "name": "博内尔", "class": "D2"}, {"code": "GUF", "name": "法属圭亚那", "class": "B2"}, {"code": "GLP", "name": "瓜德罗普岛", "class": "D2"}, {"code": "ANT", "name": "荷属安地列斯群岛", "class": "C2"}, {"code": "CYM", "name": "开曼群岛", "class": "B2"}, {"code": "906", "name": "库腊索岛", "class": "D2"}, {"code": "MTQ", "name": "马提尼克岛", "class": "D2"}, {"code": "MSR", "name": "蒙特塞拉特", "class": "D2"}, {"code": "PRI", "name": "波多黎各", "class": "B2"}, {"code": "907", "name": "萨巴", "class": "D2"}, {"code": "908", "name": "圣马丁岛", "class": "D2"}, {"code": "TCA", "name": "特克斯和凯科斯群岛", "class": "D2"}, {"code": "VGB", "name": "英属维尔京群岛", "class": "B2"}, {"code": "VIR", "name": "美属维尔京群岛", "class": "C1"}, {"code": "GRL", "name": "格陵兰", "class": "C1"}, {"code": "BMU", "name": "百慕大群岛", "class": "B2"}, {"code": "PYF", "name": "法属波利尼西亚", "class": "D1"}, {"code": "909", "name": "盖比群岛", "class": "D2"}, {"code": "COK", "name": "库克群岛", "class": "D2"}, {"code": "NFK", "name": "诺福克岛", "class": "D2"}, {"code": "910", "name": "社会群岛", "class": "D2"}, {"code": "911", "name": "土阿莫土群岛", "class": "D2"}, {"code": "NCL", "name": "新喀里多尼亚", "class": "D1"}, {"code": "912", "name": "马恩岛", "class": "B2"}, {"code": "913", "name": "诺曼底群岛", "class": "B2"}], "chinaRef": [{"code": "CHN", "name": "中国", "class": "B2"}]}, "policies": [{"policyId": "sg", "meta": {"title": "短期出口信用保险综合保险单", "policyNo": "SCH056890-232600", "insuredCN": "广东省广告集团股份有限公司", "insuredEN": "GUANGDONG ADVERTISING GROUP CO.,LTD.", "address": "广东省广州市海珠区新港东路996号保利世界贸易中心G座", "creditCode": "91440000190333809T", "period": "2026年08月01日至2027年07月31日", "sumInsured": "450,000,000美元", "countryRiskVersion": "《短期险国家（地区）风险分类表》2018版", "clause": "中国出口信用保险公司短期出口信用保险综合保险（4.0版）（广东适用）", "dispute": "诉讼，在被告所在地诉讼", "coverage": "部分适保业务投保", "paymentTerm": "部分非信用证适保业务", "businessType": "服务贸易", "excessLine": "120天", "maxIndemnity": "36,000,000美元", "declareMethod": "中国出口信用保险公司短期出口信用保险综合保险附加月申报约定A款（附加月申报约定）；每月25日前将上月符合本保单适保范围或约定保险范围的全部出口向保险人申报。", "premiumCurrency": "美元", "minPremium": "500,000美元", "premiumDeadline": "被保险人应在收到保险费通知书后10个工作日内将保险费交至保险人指定账户", "premiumSchedule": [{"installment": "1", "amount": "500,000.00美元", "deadline": "2026-08-20"}], "paymentEntities": [{"uoc": "CHN001943997", "role": "投保人", "name": "广东省广告集团股份有限公司"}], "recoveryPayees": [{"uoc": "CHN001943997", "role": "主被保险人", "name": "广东省广告集团股份有限公司"}, {"uoc": "HKG/001349825", "role": "境外关联公司", "name": "国际整合营销传播集团控股有限公司"}], "overseasAffiliate": [{"uoc": "HKG/001349825", "nameCN": "国际整合营销传播集团控股有限公司", "nameEN": "GLOBAL INTEGRATED MARKETING COMMUNICATION GROUP HOLDINGS LIMITED", "region": "中国香港"}], "ratio": "90%"}, "risks": [{"risk": "商业风险—买方破产或无力偿付债务", "ratio": "90%"}, {"risk": "商业风险—买方拖欠", "ratio": "90%"}, {"risk": "商业风险—买方拒绝接收货物或拒绝对已完成的服务进行确认", "ratio": "90%"}, {"risk": "政治风险", "ratio": "90%"}], "selfLimit": {"note": "明细申报自行掌握限额；不适用于信用期限一年以上业务", "rows": [{"scope": "A、B类国家（地区）-非信用证", "selfLimit": "USD500,000", "maxIndemnity": "USD2,800,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}, {"scope": "C、D类国家（地区）-非信用证", "selfLimit": "USD500,000", "maxIndemnity": "USD2,800,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}], "excludedCountries": "古巴、伊朗、苏丹、南苏丹、利比亚、科特迪瓦、也门、叙利亚、阿富汗、伊拉克、索马里、布隆迪、乍得、科摩罗、刚果民主共和国、厄立特里亚、几内亚比绍、利比里亚、卢旺达、塞拉利昂、津巴布韦、巴勒斯坦、朝鲜、委内瑞拉、安哥拉、中非共和国"}, "feeSchedule": [{"pay": "L/C", "term": "0-30天", "A": 0.017, "B": 0.023, "C": 0.025, "D": 0.097, "E": 0.098}, {"pay": "L/C", "term": "31-60天", "A": 0.062, "B": 0.065, "C": 0.077, "D": 0.304, "E": 0.307}, {"pay": "L/C", "term": "61-90天", "A": 0.088, "B": 0.108, "C": 0.176, "D": 0.411, "E": 0.432}, {"pay": "L/C", "term": "91-180天", "A": 0.128, "B": 0.147, "C": 0.224, "D": 0.575, "E": 0.594}, {"pay": "L/C", "term": "181天-1年", "A": 0.155, "B": 0.187, "C": 0.272, "D": 0.681, "E": 0.713}, {"pay": "L/C", "term": "1年-2年", "A": 0.182, "B": 0.226, "C": 0.321, "D": 0.789, "E": 0.833}, {"pay": "D/P", "term": "0-30天", "A": 0.03, "B": 0.04, "C": 0.042, "D": 0.163, "E": 0.166}, {"pay": "D/P", "term": "31-60天", "A": 0.104, "B": 0.108, "C": 0.13, "D": 0.511, "E": 0.516}, {"pay": "D/P", "term": "61-90天", "A": 0.149, "B": 0.183, "C": 0.296, "D": 0.688, "E": 0.723}, {"pay": "D/P", "term": "91-180天", "A": 0.194, "B": 0.252, "C": 0.384, "D": 0.866, "E": 0.925}, {"pay": "D/A&OA", "term": "0-30天", "A": 0.041, "B": 0.055, "C": 0.058, "D": 0.226, "E": 0.229}, {"pay": "D/A&OA", "term": "31-60天", "A": 0.143, "B": 0.151, "C": 0.18, "D": 0.704, "E": 0.711}, {"pay": "D/A&OA", "term": "61-90天", "A": 0.206, "B": 0.253, "C": 0.408, "D": 0.946, "E": 0.995}, {"pay": "D/A&OA", "term": "91-180天", "A": 0.298, "B": 0.344, "C": 0.52, "D": 1.318, "E": 1.364}, {"pay": "D/A&OA", "term": "181天-1年", "A": 0.361, "B": 0.435, "C": 0.631, "D": 1.56, "E": 1.634}, {"pay": "D/A&OA", "term": "1年-2年", "A": 0.422, "B": 0.526, "C": 0.742, "D": 1.803, "E": 1.906}], "specialTerms": [{"no": "11.1", "title": "附加通过境外关联公司销售约定B款", "summary": "贸易合同可由被保险人直接签订、委托代理人签订或境外关联公司直接签订；境外关联公司GLOBAL INTEGRATED MARKETING COMMUNICATION GROUP HOLDINGS LIMITED提交的《承诺书》为保单有效组成部分；索赔时关联公司须以自己名义提供《承诺书》及证明材料；合同签订至风险发生期间须持续存在关联关系；关联关系变化须30日内书面通知保险人。"}, {"no": "11.2", "title": "附加关于取消退还已支付赔款相关利息的约定", "summary": "赔付后需退款情形下，被保险人在收到保险人退款要求后十个工作日内退还已支付赔款（不再包含相关利息）。"}, {"no": "11.3", "title": "附加限额闲置期约定", "summary": "限额闲置期120天，本保单另有约定的除外；指信用限额批复后保单允许的连续无申报出口期限。"}, {"no": "11.4", "title": "附加自动追加限额约定B款", "summary": "未收汇金额超过有效信用限额时自动追加限额，追加金额不超过原限额20%且不超过USD2,000,000（二者从低）；自行掌握限额，以及买方/担保方/开证行注册于伊朗、苏丹、南苏丹、古巴、委内瑞拉、也门、尼日利亚、伊拉克、阿富汗、利比亚、安哥拉、刚果民主共和国、乍得、利比里亚、塞拉利昂、卢旺达、津巴布韦、布隆迪、科摩罗、厄立特里亚、几内亚比绍、索马里的限额不适用。"}, {"no": "11.5", "title": "附加年度最低保险费约定", "summary": "保单年度最低保险费USD500,000.00，分1期交纳，第1期USD500,000，最迟交费日2026-08-20；应交保费先从最低保费核减，核减为零后按约定或实报实收继续交纳；未足额交纳保险人有权降低赔偿比例，情节严重可拒赔。"}, {"no": "11.6", "title": "附加保险相关款项支付对象约定A款", "summary": "符合外汇及反洗钱规定条件下，按被保险人指示将境外关联公司项下出口对应的赔款支付给该关联公司，并按权益比例分摊追偿费用、分配追回款。"}, {"no": "11.7", "title": "附加汇率折算约定", "summary": "以美元支付保费；申报按保险责任起始当月第一个工作日中国银行第一时间公布的美元牌价折算成美元申报额计收保费；美元计价合同以美元付赔款，非美元计价合同按最早保险责任起始日当月第一个工作日牌价折算成美元赔付；追回款及追偿费用按实际币种分配分摊，非美元币种经书面同意可按收到/支出当月第一个工作日牌价折算。"}, {"no": "11.8", "title": "附加赔款支付时间约定", "summary": "受理索赔后四个月内核实损失原因并书面通知；属保险责任的出具《赔付通知书》；赔付基数按核定损失金额与信用限额从低确定，且不超过申报发票金额；被保险人回签《赔付通知书》、权益转让文件并提供反洗钱材料后，保险人十日内支付赔款。"}, {"no": "11.9", "title": "附加保单解除约定", "summary": "未按期足额交费，保险人对相关出口有权降低赔偿比例或拒赔；多个被保险人中任一行为视为已取得其他被保险人同意；被保险人可书面通知解除保单，解除不影响解除日前已承担的保险责任；保单有效期不超过一年，起讫时间以明细表约定为准。"}], "extra": {"coInsured": [], "overseas": [{"uoc": "HKG/001349825", "nameCN": "国际整合营销传播集团控股有限公司", "nameEN": "GLOBAL INTEGRATED MARKETING COMMUNICATION GROUP HOLDINGS LIMITED", "region": "中国香港"}], "premiumPayers": [{"uoc": "CHN001943997", "role": "投保人", "name": "广东省广告集团股份有限公司"}], "payees": [{"uoc": "CHN001943997", "role": "主被保险人", "name": "广东省广告集团股份有限公司"}, {"uoc": "HKG/001349825", "role": "境外关联公司", "name": "国际整合营销传播集团控股有限公司"}], "exportBefore": null, "specialRates": [], "feeNote": "本保单约定支付方式为「部分非信用证适保业务」，信用证档位仅作费率表参考。"}, "productType": "短期出口信用保险"}, {"policyId": "sf", "meta": {"title": "短期出口信用保险综合保险单", "policyNo": "SCH007475-092600", "insuredCN": "广东省纺织品进出口股份有限公司", "insuredEN": "GUANGDONG TEXTILES IMP. & EXP. CO. LIMITED", "address": "广州市越秀区小北路168号粤纺大厦16楼", "creditCode": "91440000231112149G", "period": "2026年07月01日至2027年06月30日", "sumInsured": "300,000,000美元", "countryRiskVersion": "《短期险国家（地区）风险分类表》2018版", "clause": "中国出口信用保险公司短期出口信用保险综合保险（4.0版）（广东适用）", "dispute": "诉讼，在被告所在地诉讼", "coverage": "全部适保业务投保", "paymentTerm": "信用证及非信用证适保业务", "businessType": "货物贸易", "excessLine": "180天", "maxIndemnity": "80,000,000美元", "declareMethod": "中国出口信用保险公司短期出口信用保险综合保险附加月申报约定A款（附加月申报约定）；每月10日前将上月符合本保单适保范围或约定保险范围的全部出口向保险人申报。", "premiumCurrency": "美元", "minPremium": "700,000美元", "premiumDeadline": "被保险人应在收到保险费通知书后10个工作日内将保险费交至保险人指定账户", "premiumSchedule": [{"installment": "1", "amount": "700,000.00美元", "deadline": "2026-06-26"}], "paymentEntities": [{"uoc": "CHN001367852", "role": "共同被保险人", "name": "广东欧亚贸易有限公司"}, {"uoc": "CHN001163788", "role": "投保人", "name": "广东省纺织品进出口股份有限公司"}], "recoveryPayees": [{"uoc": "USA/001214125", "role": "境外关联公司", "name": "GDTEX INC."}, {"uoc": "CHN001367852", "role": "共同被保险人", "name": "广东欧亚贸易有限公司"}, {"uoc": "CHN001163788", "role": "主被保险人", "name": "广东省纺织品进出口股份有限公司"}, {"uoc": "SGP/001530264", "role": "境外关联公司", "name": "FUTURETEX PTE. LTD."}, {"uoc": "HKG/573750", "role": "境外关联公司", "name": "粤纺香港有限公司"}], "overseasAffiliate": [{"uoc": "USA/001214125", "nameCN": "", "nameEN": "GDTEX INC.", "region": "美国"}, {"uoc": "SGP/001530264", "nameCN": "", "nameEN": "FUTURETEX PTE. LTD.", "region": "新加坡"}, {"uoc": "HKG/573750", "nameCN": "粤纺香港有限公司", "nameEN": "GDTEX HONGKONG LIMITED", "region": "中国香港"}], "ratio": "90%"}, "risks": [{"risk": "商业风险—买方破产或无力偿付债务", "ratio": "90%"}, {"risk": "商业风险—买方拖欠", "ratio": "90%"}, {"risk": "商业风险—买方拒绝接收货物或拒绝对已完成的服务进行确认", "ratio": "90%"}, {"risk": "商业风险—开证行破产、停业或被接管、拖欠及拒绝承兑", "ratio": "90%"}, {"risk": "政治风险", "ratio": "90%"}], "selfLimit": {"note": "明细申报自行掌握限额；不适用于信用期限一年以上业务", "rows": [{"scope": "A、B类国家（地区）-非信用证", "selfLimit": "USD250,000", "maxIndemnity": "USD1,000,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}, {"scope": "C、D类国家（地区）-非信用证", "selfLimit": "USD250,000", "maxIndemnity": "USD1,000,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}, {"scope": "A、B类国家（地区）-信用证", "selfLimit": "USD200,000", "maxIndemnity": "USD1,000,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}, {"scope": "C、D类国家（地区）-信用证", "selfLimit": "USD200,000", "maxIndemnity": "USD1,000,000（包含在本保险单最高赔偿限额内）", "ratio": "90%", "term": "不超过保险条款约定的信用期限"}], "excludedCountries": "古巴、伊朗、苏丹、南苏丹、利比亚、科特迪瓦、也门、叙利亚、阿富汗、伊拉克、索马里、布隆迪、乍得、科摩罗、刚果民主共和国、厄立特里亚、几内亚比绍、利比里亚、卢旺达、塞拉利昂、津巴布韦、巴勒斯坦、朝鲜、委内瑞拉、安哥拉、中非共和国"}, "feeSchedule": [{"pay": "L/C", "term": "0-30天", "A": 0.031, "B": 0.041, "C": 0.044, "D": 0.169, "E": 0.172}, {"pay": "L/C", "term": "31-60天", "A": 0.107, "B": 0.113, "C": 0.136, "D": 0.53, "E": 0.535}, {"pay": "L/C", "term": "61-90天", "A": 0.154, "B": 0.188, "C": 0.306, "D": 0.718, "E": 0.752}, {"pay": "L/C", "term": "91-180天", "A": 0.223, "B": 0.257, "C": 0.39, "D": 1.001, "E": 1.034}, {"pay": "L/C", "term": "181天-1年", "A": 0.27, "B": 0.325, "C": 0.474, "D": 1.188, "E": 1.242}, {"pay": "L/C", "term": "1年-2年", "A": 0.318, "B": 0.395, "C": 0.558, "D": 1.374, "E": 1.451}, {"pay": "D/P", "term": "0-30天", "A": 0.052, "B": 0.07, "C": 0.072, "D": 0.284, "E": 0.288}, {"pay": "D/P", "term": "31-60天", "A": 0.181, "B": 0.188, "C": 0.228, "D": 0.889, "E": 0.899}, {"pay": "D/P", "term": "61-90天", "A": 0.26, "B": 0.318, "C": 0.515, "D": 1.2, "E": 1.259}, {"pay": "D/P", "term": "91-180天", "A": 0.337, "B": 0.439, "C": 0.67, "D": 1.51, "E": 1.61}, {"pay": "D/A&OA", "term": "0-30天", "A": 0.071, "B": 0.097, "C": 0.101, "D": 0.395, "E": 0.398}, {"pay": "D/A&OA", "term": "31-60天", "A": 0.25, "B": 0.263, "C": 0.314, "D": 1.226, "E": 1.238}, {"pay": "D/A&OA", "term": "61-90天", "A": 0.358, "B": 0.44, "C": 0.71, "D": 1.648, "E": 1.732}, {"pay": "D/A&OA", "term": "91-180天", "A": 0.52, "B": 0.6, "C": 0.905, "D": 2.294, "E": 2.375}, {"pay": "D/A&OA", "term": "181天-1年", "A": 0.628, "B": 0.757, "C": 1.099, "D": 2.718, "E": 2.848}, {"pay": "D/A&OA", "term": "1年-2年", "A": 0.736, "B": 0.917, "C": 1.292, "D": 3.14, "E": 3.32}], "specialTerms": [{"no": "12.1", "title": "境内企业共同投保（单一模式）约定", "summary": "广东省纺织品进出口股份有限公司、广东欧亚贸易有限公司均为本保单项下被保险人；双方共同签章的《共同投保申请》为保单有效组成；经申请由广东省纺织品进出口股份有限公司统一办理本保单项下全部保险手续。"}, {"no": "12.2", "title": "通过境外关联公司销售约定B款", "summary": "货物出口贸易合同可由被保险人直接签订、委托代理人签订或境外关联公司直接签订；GDTEX INC.、FUTURETEX PTE. LTD.、GDTEX HONGKONG LIMITED 提交的《承诺书》为保单有效组成；《关联关系证明》为基本索赔单证；境外关联公司在服务出口业务项下发生风险的损失保险人不赔；合同签订至风险发生期间须持续存在关联关系；关联关系变化须30日内书面通知保险人。"}, {"no": "12.3", "title": "货物境外流转约定A款", "summary": "认可部分或全部货物在境外或中华人民共和国海关特殊监管区域采购、加工、组装或生产后销售至境外买方或区内注册买方，并在境外或区内完成交付，作为保险人认可的出口业务形式之一。"}, {"no": "12.4", "title": "调整保险责任及信用期限起始点（货物交付早于报关日）约定", "summary": "货物交付买方或其指定第三方或承运人的日期早于出口报关日的业务，保险责任起始于被保险人或其代理人按合同约定将货物交付承运人或交付买方之日。"}, {"no": "12.5", "title": "上下游关联免责约定", "summary": "全部适保业务中，如买方与被保险人或其代理人的供应商存在关联关系（股权、经营或人员方面直接/间接拥有或控制，或共同为第三者拥有/控制），对商业风险引起的损失保险人有权降低赔偿比例或拒绝承担赔偿责任。"}, {"no": "12.6", "title": "取消退还已支付赔款相关利息的约定", "summary": "赔付后需退款情形下，被保险人在收到保险人退款要求后十个工作日内退还已支付赔款（不再包含相关利息）。"}, {"no": "12.7", "title": "限额闲置期约定", "summary": "限额闲置期180天，本保单另有约定的除外；指信用限额批复后保单允许的连续无申报出口期限。"}, {"no": "12.8", "title": "自动追加限额约定B款", "summary": "未收汇金额超过有效信用限额时自动追加限额，追加金额不超过原限额20%且不超过USD1,500,000（二者从低）；自行掌握限额，以及买方/担保方/开证行注册于伊朗、苏丹、南苏丹、古巴、委内瑞拉、也门、尼日利亚、伊拉克、阿富汗、利比亚、安哥拉、刚果民主共和国、乍得、利比里亚、塞拉利昂、卢旺达、津巴布韦、布隆迪、科摩罗、厄立特里亚、几内亚比绍、索马里的限额不适用。"}, {"no": "12.9", "title": "约束性合同约定A款", "summary": "买方因与第三方贸易项下拒收/拖欠风险导致限额被撤销的，撤销日前六个月内已签订合同、撤销日后三十日内出口或提供服务，且撤销前未发生政治风险/破产/无力偿付、无欺诈停业逃匿等情形、未提交可能损失通知、依约无权停止履约的，在原限额范围内仍承担保险责任；被保险人须如实申报并按约定费率缴费；本特约不适用于出口前业务。"}, {"no": "12.10", "title": "年度最低保险费约定", "summary": "保单年度最低保险费USD700,000.00，分1期交纳，第1期USD700,000，最迟交费日2026-06-26；应交保费先从最低保费核减，核减为零后按约定或实报实收继续交纳；未足额交纳保险人有权降低赔偿比例，情节严重可拒赔。"}, {"no": "12.11", "title": "保险相关款项支付对象约定A款", "summary": "符合外汇及反洗钱规定条件下，可按被保险人指示分别向 GDTEX INC.、FUTURETEX PTE. LTD.、粤纺香港有限公司支付各自项下出口对应的赔款，并按权益比例分摊追偿费用、分配追回款。"}, {"no": "12.12", "title": "汇率折算约定", "summary": "以美元支付保费；申报按保险责任起始当月第一个工作日中国银行第一时间公布的美元牌价折算成美元申报额计收保费；美元计价合同以美元付赔款，非美元计价合同按最早保险责任起始日当月第一个工作日牌价折算成美元赔付；追回款及追偿费用按实际币种分配分摊，非美元币种经书面同意可按收到/支出当月第一个工作日牌价折算。"}, {"no": "12.13", "title": "延长付款宽限期约定", "summary": "拖欠风险发生之日起30日内的出口可按条款承保（知道或应当知道其他风险已发生仍继续出口的除外）；应在知道拖欠风险之日起60日内、或其他风险发生之日起十个工作日内提交《可能损失通知书》；信用期限180日及以上业务或买方/开证行已发生风险异动的业务，须另经保险人书面同意方可适用；本特约不适用于出口前业务。"}, {"no": "12.14", "title": "赔款支付时间约定", "summary": "受理索赔后四个月内核实损失原因并书面通知；属保险责任的出具《赔付通知书》；赔付基数按核定损失金额与信用限额从低确定且不超过申报发票金额；被保险人回签《赔付通知书》、权益转让文件并提供反洗钱材料后，保险人十日内支付赔款。"}, {"no": "12.15", "title": "信用证支付方式扩展承保买方风险约定（适用于成本保）", "summary": "出口前信用证业务，在被保险人分别享有买方有效信用限额及开证行有效信用限额的前提下，扩展承保信用证支付方式下该买方及开证行出口前风险；发生实际风险时按出口前成本保约定定损核赔；出口前保险责任自贸易合同生效或信用证开立两者较早日起算。"}, {"no": "12.16", "title": "保单解除约定", "summary": "未按期足额交费，保险人对相关出口有权降低赔偿比例或拒赔；多个被保险人中任一行为视为已取得其他被保险人同意；被保险人可书面通知解除保单，解除不影响解除日前已承担的保险责任；保单有效期不超过一年，起讫时间以明细表约定为准。"}], "extra": {"coInsured": [{"uoc": "CHN001367852", "name": "广东欧亚贸易有限公司", "relation": "母子公司之间、同一母公司下的各个子公司之间", "handleInsurance": "否"}], "overseas": [{"uoc": "USA/001214125", "nameCN": "", "nameEN": "GDTEX INC.", "region": "美国"}, {"uoc": "SGP/001530264", "nameCN": "", "nameEN": "FUTURETEX PTE. LTD.", "region": "新加坡"}, {"uoc": "HKG/573750", "nameCN": "粤纺香港有限公司", "nameEN": "GDTEX HONGKONG LIMITED", "region": "中国香港"}], "premiumPayers": [{"uoc": "CHN001367852", "role": "共同被保险人", "name": "广东欧亚贸易有限公司"}, {"uoc": "CHN001163788", "role": "投保人", "name": "广东省纺织品进出口股份有限公司"}], "payees": [{"uoc": "USA/001214125", "role": "境外关联公司", "name": "GDTEX INC."}, {"uoc": "CHN001367852", "role": "共同被保险人", "name": "广东欧亚贸易有限公司"}, {"uoc": "CHN001163788", "role": "主被保险人", "name": "广东省纺织品进出口股份有限公司"}, {"uoc": "SGP/001530264", "role": "境外关联公司", "name": "FUTURETEX PTE. LTD."}, {"uoc": "HKG/573750", "role": "境外关联公司", "name": "粤纺香港有限公司"}], "exportBefore": {"plan": "成本保", "scope": "与出口后业务约定适保范围相同", "ratio": "85%", "maxAmt": "7,000,000美元（包含在本保险单最高赔偿限额内）"}, "specialRates": [{"type": "买方", "name": "TARGET GLOBAL SOURCING LIMITED", "code": "HKG/200661", "pay": "D/A&OA", "term": "91-180天", "rate": "0.230%"}]}, "productType": "短期出口信用保险"}, {"policyId": "gg", "meta": {"title": "短期出口信用保险综合保险单", "policyNo": "SCH051254-212600", "insuredCN": "广州贵冠科技有限公司", "insuredEN": "CHANNEL WELL TECHNOLOGY (GUANG ZHOU) CO.,LTD", "address": "广州市增城区增江街经二路1号", "creditCode": "91440183769545667W", "period": "2026年06月30日至2027年06月29日", "sumInsured": "80,000,000美元", "countryRiskVersion": "《短期险国家（地区）风险分类表》2018版", "clause": "中国出口信用保险公司短期出口信用保险综合保险（4.0版）（广东适用）", "dispute": "诉讼，在被告所在地诉讼", "coverage": "部分适保业务投保", "paymentTerm": "全部非信用证适保业务", "businessType": "货物贸易", "excessLine": "180天", "maxIndemnity": "35,000,000美元", "declareMethod": "中国出口信用保险公司短期出口信用保险综合保险附加买方灵活周期总额申报约定：每1个月为周期申报，每周期后第1个月25日前将上期全部出口申报；可按单一买方项下适保出口总额申报，须自行审查信用限额/自行掌握限额覆盖情况并剔除超期业务，保存每买方申报总额对应的全部原始单证。逾期补报且已收汇的，须按发票逐笔申报日期、金额、支付方式等明细。", "premiumCurrency": "美元", "minPremium": "220,000美元", "premiumDeadline": "被保险人应在收到保险费通知书后10个工作日内将保险费交至保险人指定账户", "premiumSchedule": [{"installment": "1", "amount": "220,000.00美元", "deadline": "2026-06-29"}], "paymentEntities": [{"uoc": "CHN001195712", "role": "投保人", "name": "广州贵冠科技有限公司"}], "recoveryPayees": [{"uoc": "CHN001195712", "role": "主被保险人", "name": "广州贵冠科技有限公司"}], "overseasAffiliate": [{"uoc": "TWN/074126", "nameCN": "侨威科技股份有限公司", "nameEN": "CHANNEL WELL TECHNOLOGY CO., LTD.", "region": "中国台湾"}, {"uoc": "VNM/001272083", "nameCN": "", "nameEN": "CHANNEL WELL TECHNOLOGY(VIETNAM)CO.,LTD", "region": "越南"}, {"uoc": "VNM/001272174", "nameCN": "", "nameEN": "POWER PLUS TECHNOLOGY(VIETNAM) CORP.", "region": "越南"}], "ratio": "90%"}, "risks": [{"risk": "商业风险—买方破产或无力偿付债务", "ratio": "90%"}, {"risk": "商业风险—买方拖欠", "ratio": "90%"}, {"risk": "商业风险—买方拒绝接收货物或拒绝对已完成的服务进行确认", "ratio": "90%"}, {"risk": "政治风险", "ratio": "90%"}], "selfLimit": {"note": "本保单《保险单明细表》未设置“自行掌握限额约定”条款（第10节直接为特约条款）；未批复信用限额的买方出口需按条款另行确认保障范围。", "rows": [], "excludedCountries": ""}, "feeSchedule": [{"pay": "L/C", "term": "0-30天", "A": 0.032, "B": 0.043, "C": 0.045, "D": 0.176, "E": 0.179}, {"pay": "L/C", "term": "31-60天", "A": 0.111, "B": 0.117, "C": 0.14, "D": 0.553, "E": 0.557}, {"pay": "L/C", "term": "61-90天", "A": 0.161, "B": 0.197, "C": 0.319, "D": 0.747, "E": 0.784}, {"pay": "L/C", "term": "91-180天", "A": 0.232, "B": 0.268, "C": 0.407, "D": 1.043, "E": 1.077}, {"pay": "L/C", "term": "181天-1年", "A": 0.282, "B": 0.34, "C": 0.495, "D": 1.237, "E": 1.294}, {"pay": "L/C", "term": "1年-2年", "A": 0.33, "B": 0.41, "C": 0.582, "D": 1.432, "E": 1.512}, {"pay": "D/P", "term": "0-30天", "A": 0.054, "B": 0.073, "C": 0.076, "D": 0.296, "E": 0.3}, {"pay": "D/P", "term": "31-60天", "A": 0.188, "B": 0.197, "C": 0.237, "D": 0.926, "E": 0.935}, {"pay": "D/P", "term": "61-90天", "A": 0.271, "B": 0.331, "C": 0.536, "D": 1.249, "E": 1.312}, {"pay": "D/P", "term": "91-180天", "A": 0.352, "B": 0.458, "C": 0.697, "D": 1.572, "E": 1.678}, {"pay": "D/A&OA", "term": "0-30天", "A": 0.074, "B": 0.1, "C": 0.106, "D": 0.41, "E": 0.415}, {"pay": "D/A&OA", "term": "31-60天", "A": 0.26, "B": 0.274, "C": 0.327, "D": 1.278, "E": 1.289}, {"pay": "D/A&OA", "term": "61-90天", "A": 0.374, "B": 0.459, "C": 0.741, "D": 1.717, "E": 1.803}, {"pay": "D/A&OA", "term": "91-180天", "A": 0.542, "B": 0.624, "C": 0.944, "D": 2.391, "E": 2.473}, {"pay": "D/A&OA", "term": "181天-1年", "A": 0.653, "B": 0.788, "C": 1.144, "D": 2.831, "E": 2.966}, {"pay": "D/A&OA", "term": "1年-2年", "A": 0.766, "B": 0.955, "C": 1.347, "D": 3.272, "E": 3.458}], "specialTerms": [{"no": "10.1", "title": "通过境外关联公司销售约定B款", "summary": "货物出口贸易合同可由被保险人直接签订、委托代理人签订或境外关联公司直接签订；侨威科技股份有限公司（CHANNEL WELL TECHNOLOGY CO., LTD.）、CHANNEL WELL TECHNOLOGY(VIETNAM)CO.,LTD、POWER PLUS TECHNOLOGY(VIETNAM) CORP. 提交的《承诺书》为保单有效组成；《关联关系证明》为基本索赔单证；境外关联公司在服务出口业务项下发生风险的损失保险人不赔；合同签订至风险发生期间须持续存在关联关系；关联关系变化须30日内书面通知保险人。"}, {"no": "10.2", "title": "货物境外流转约定A款", "summary": "认可部分或全部货物在境外或中华人民共和国海关特殊监管区域采购、加工、组装或生产后销售至境外买方或区内注册买方，并在境外或区内完成交付，作为保险人认可的出口业务形式之一。"}, {"no": "10.3", "title": "调整保险责任及信用期限起始点（货物交付早于报关日）约定", "summary": "货物交付买方或其指定第三方或承运人的日期早于出口报关日的业务，保险责任起始于被保险人或其代理人按合同约定将货物交付承运人或交付买方之日。"}, {"no": "10.4", "title": "取消退还已支付赔款相关利息的约定", "summary": "赔付后需退款情形下，被保险人在收到保险人退款要求后十个工作日内退还已支付赔款（不再包含相关利息）。"}, {"no": "10.5", "title": "限额闲置期约定", "summary": "限额闲置期180天，本保单另有约定的除外；指信用限额批复后保单允许的连续无申报出口期限。"}, {"no": "10.6", "title": "自动追加限额约定B款", "summary": "未收汇金额超过有效信用限额时自动追加限额，追加金额不超过原限额60%且不超过USD5,000,000（二者从低）；自行掌握限额，以及买方/担保方/开证行注册于伊朗、苏丹、南苏丹、古巴、委内瑞拉、也门、尼日利亚、伊拉克、阿富汗、利比亚、安哥拉、刚果民主共和国、乍得、利比里亚、塞拉利昂、卢旺达、津巴布韦、布隆迪、科摩罗、厄立特里亚、几内亚比绍、索马里的限额不适用。"}, {"no": "10.7", "title": "年度最低保险费约定", "summary": "保单年度最低保险费USD220,000.00，分1期交纳，第1期USD220,000，最迟交费日2026-06-29；应交保费先从最低保费核减，核减为零后按约定或实报实收继续交纳；未足额交纳保险人有权降低赔偿比例，情节严重可拒赔。"}, {"no": "10.8", "title": "汇率折算约定", "summary": "以美元支付保费；申报按保险责任起始当月第一个工作日中国银行第一时间公布的美元牌价折算成美元申报额计收保费；美元计价合同以美元付赔款，非美元计价合同按最早保险责任起始日当月第一个工作日牌价折算成美元赔付；追回款及追偿费用按实际币种分配分摊，非美元币种经书面同意可按收到/支出当月第一个工作日牌价折算。"}, {"no": "10.9", "title": "延长付款宽限期约定", "summary": "拖欠风险发生之日起30日内的出口可按条款承保（知道或应当知道其他风险已发生仍继续出口的除外）；应在知道拖欠风险之日起60日内、或其他风险发生之日起十个工作日内提交《可能损失通知书》；信用期限180日及以上业务或买方/开证行已发生风险异动的业务，须另经保险人书面同意方可适用；本特约不适用于出口前业务。"}, {"no": "10.10", "title": "赔款支付时间约定", "summary": "受理索赔后四个月内核实损失原因并书面通知；属保险责任的出具《赔付通知书》；赔付基数按核定损失金额与信用限额从低确定且不超过申报发票金额；被保险人回签《赔付通知书》、权益转让文件并提供反洗钱材料后，保险人十日内支付赔款。"}, {"no": "10.11", "title": "保单解除约定", "summary": "未按期足额交费，保险人对相关出口有权降低赔偿比例或拒赔；多个被保险人中任一行为视为已取得其他被保险人同意；被保险人可书面通知解除保单，解除不影响解除日前已承担的保险责任；保单有效期不超过一年，起讫时间以明细表约定为准。"}], "extra": {"coInsured": [], "overseas": [{"uoc": "TWN/074126", "nameCN": "侨威科技股份有限公司", "nameEN": "CHANNEL WELL TECHNOLOGY CO., LTD.", "region": "中国台湾"}, {"uoc": "VNM/001272083", "nameCN": "", "nameEN": "CHANNEL WELL TECHNOLOGY(VIETNAM)CO.,LTD", "region": "越南"}, {"uoc": "VNM/001272174", "nameCN": "", "nameEN": "POWER PLUS TECHNOLOGY(VIETNAM) CORP.", "region": "越南"}], "premiumPayers": [{"uoc": "CHN001195712", "role": "投保人", "name": "广州贵冠科技有限公司"}], "payees": [{"uoc": "CHN001195712", "role": "主被保险人", "name": "广州贵冠科技有限公司"}], "exportBefore": null, "specialRates": [], "note": "约定保险范围为部分适保业务投保，支付方式为全部非信用证适保业务；费率表虽列示L/C档位，本保单仅承保非信用证（D/P、D/A、OA）业务。", "feeNote": "本保单约定支付方式为「全部非信用证适保业务」（D/P、D/A、OA）；费率表中的 L/C 档位仅为保单通用费率表列示，本保单项下不承保信用证业务。"}, "productType": "短期出口信用保险"}, {"policyId": "lg", "productType": "国内贸易信用保险", "meta": {"title": "国内贸易信用保险单", "policyNo": "DTC002185/GZ-172600", "insuredCN": "LG化学（广州）工程塑料有限公司", "insuredEN": "LG CHEMICAL (GUANGZHOU) ENGINEERING PLASTICS CO., LTD.", "address": "广东省广州市经济技术开发区东区业成一路1号", "creditCode": "91440116739744884P", "period": "2026年06月01日至2027年05月31日", "periodLabel": "保险期间", "sumInsured": "194,111,425人民币", "maxIndemnity": "46,877,909.14人民币", "excessLine": "360天", "clause": "中国出口信用保险公司国内贸易信用保险（2024版）条款", "dispute": "仲裁，提交北京仲裁委员会仲裁", "coverage": "部分适保业务投保", "customScope": "部分开证行的即期信用证未纳入投保", "businessType": "货物贸易", "declareMethod": "月申报约定 + 买方月度总额申报约定：每月30日前将上月符合适保范围的全部贸易向保险人申报；可按单一买方项下适保交付总额申报。", "premiumCurrency": "人民币", "minPremium": "107,149.51元", "premiumDeadline": "被保险人应在收到保险费通知书后15个工作日内将保险费交至保险人指定账户", "ratio": "90%", "premiumSchedule": [{"installment": "1", "amount": "CNY26,787.37", "deadline": "2026-06-30"}, {"installment": "2", "amount": "CNY26,787.37", "deadline": "2026-09-30"}, {"installment": "3", "amount": "CNY26,787.37", "deadline": "2026-12-31"}, {"installment": "4", "amount": "CNY26,787.40", "deadline": "2027-03-31"}], "paymentEntities": [{"uoc": "CHN000682106", "role": "投保人", "name": "LG化学（广州）工程塑料有限公司"}], "recoveryPayees": [{"uoc": "CHN000682106", "role": "主被保险人", "name": "LG化学（广州）工程塑料有限公司"}], "overseasAffiliate": []}, "risks": [{"risk": "买方破产、无力偿付债务", "ratio": "90%"}, {"risk": "买方拖欠", "ratio": "90%"}], "selfLimit": {"note": "国内贸易信用保险（2024版）附加自行掌握限额约定：与无信用限额买方交易时按核定损失金额与自行掌握限额从低确定赔付基数；不适用于信用期限一年以上业务；自行掌握限额业务项下最高赔偿限额 CNY900,000，含在本保单最高赔偿限额内。", "rows": [{"scope": "自行掌握限额普适约定（全部买方）", "selfLimit": "CNY300,000", "maxIndemnity": "CNY900,000（自掌业务项下最高赔偿限额，含在本保单最高赔偿限额内）", "ratio": "按保险单明细表约定（90%）", "term": "不超过保险条款约定的信用期限"}], "excludedCountries": ""}, "rateInfo": {"single": "0.069", "unit": "%", "label": "统一保险费率", "note": "本保单采用单一费率 0.069%，按申报金额计收保险费，无阶梯费率表。", "currency": "人民币"}, "feeSchedule": [], "specialTerms": [{"no": "10.1", "title": "附加存仓销售业务约定", "summary": "存仓销售指合同订立后先将货物存于买方指定仓库、再按买方指令发货/提货/视同提货的业务。承保条件：保险责任起于买方提货、止于买方付款；按向买方开具的发票金额申报，并向保险人报备入库凭证；索赔材料须注明“存仓销售”字样并附买方收货签收凭证（品种、数量、收货日期须与合同一致）。"}, {"no": "10.2", "title": "附加调整“关联关系”定义约定", "summary": "主险条款10.9.12 修改为：关联关系指控股股东、实际控制人、董事、监事、高管与其直接或间接控制的企业之间关系，以及可能导致公司利益转移的其他关系；国家控股企业之间不因同受国家控股而具有关联关系。定损核赔按贸易合同签订日前后各十二个月内是否存在关联关系认定。"}, {"no": "10.3", "title": "附加保单解除约定", "summary": "主险6.1修改为：未在规定期限内足额交纳保险费，保险人对相关贸易有权拒绝承担赔偿责任；9.5修改为：投保人或被保险人未履行义务影响保险人利益的，保险人有权降低赔偿比例或拒赔；删除10.5（被保险人停止经营、破产时保险人可解除保单的约定）。"}, {"no": "10.4", "title": "附加保险期间调整约定（A款）", "summary": "主险条款10.2 修改为：本保险单保险期间不超过一年，具体起讫时间在《保险单明细表》中约定。"}, {"no": "10.5", "title": "附加取消退还已支付赔款相关利息约定", "summary": "主险8.5条调整为：赔付后退款情形下，被保险人退还已支付赔款（不再包含相关利息）。"}, {"no": "10.6", "title": "附加调整拖欠定义约定", "summary": "主险10.9.10修改为：被保险人交付货物或提供服务后，买方超过应付款日 60 日仍未支付款项即构成拖欠（主险原为30日，本保单放宽至60日）。"}, {"no": "10.7", "title": "附加责任余额约定", "summary": "主险4.3.3修改为：新信用限额生效后同一买方原限额自动失效，其项下保险责任余额自动归于新批复的信用限额内。"}, {"no": "10.8", "title": "附加集团费率约定", "summary": "本保单费率可根据被保险人及其所属集团其他成员（范围以“集团成员关联清单”为准）保单数据合并测算；保险期间内其他集团成员保单终止或解除不影响本保单费率。"}, {"no": "10.9", "title": "附加最低保险费约定", "summary": "保险期间内最低保险费 CNY107,149.51，分4期：26,787.37（2026-06-30）、26,787.37（2026-09-30）、26,787.37（2026-12-31）、26,787.40（2027-03-31）；应交保费先从最低保费核减，核减为零后按约定或实报实收继续交纳；未足额交纳可降低赔偿比例或拒赔。"}, {"no": "10.10", "title": "附加关于倒签免责约定", "summary": "对 2026-06-01 至 2026-06-12 之间的业务承担保险责任的前提包括：2026-06-12 之前未发生保单约定风险，且无任何可能引起该风险的事件发生。"}, {"no": "10.11", "title": "附加赔款支付时间约定", "summary": "主险7.4修改：拖欠案件受理索赔后四个月内核实并书面通知；破产/无力偿付案件在收到法院确认破产债权文件（或经书面同意）后三十日内核实并通知；赔付基数按核定损失与信用限额从低确定，且不超过发票金额与申报金额；回签《赔付通知书》、权益转让文件并提交反洗钱材料后十日内支付赔款。明细表与主条款不一致以明细表为准。"}], "extra": {"coInsured": [], "overseas": [], "premiumPayers": [{"uoc": "CHN000682106", "role": "投保人", "name": "LG化学（广州）工程塑料有限公司"}], "payees": [{"uoc": "CHN000682106", "role": "主被保险人", "name": "LG化学（广州）工程塑料有限公司"}], "exportBefore": null, "specialRates": [], "groupMembers": [{"no": "1", "nameCN": "乐金化学（广州）信息电子材料有限公司", "nameEN": "LG CHEM(GUANGZHOU)I&E MATERIALS CO.,LTD."}, {"no": "2", "nameCN": "LG化学（重庆）工程塑料有限公司", "nameEN": "LG CHEM(CHONGQING)ENGINEERING PLASTICS CO.,LTD"}, {"no": "3", "nameCN": "宁波乐金甬兴化工有限公司", "nameEN": "NINGBO LG YONGXING CHEMICAL CO.,LTD"}, {"no": "4", "nameCN": "宁波镇海乐金甬兴贸易有限公司", "nameEN": "NINGBO ZHENHAI LG YONGXING TRADING CO., LTD"}, {"no": "5", "nameCN": "LG化学（广州）工程塑料有限公司", "nameEN": "LG CHEMICAL (GUANGZHOU) ENGINEERING PLASTICS CO., LTD."}, {"no": "6", "nameCN": "天津乐金渤海化学有限公司", "nameEN": "TIANJIN LG BOHAI CHEMICAL CO., LTD."}, {"no": "7", "nameCN": "乐友新能源材料（无锡）有限公司", "nameEN": "LEYOU NEW ENERGY MATERIALS(WUXI)CO.,LTD"}, {"no": "8", "nameCN": "LG化学（天津）工程塑料有限公司", "nameEN": "LG CHEM (TIANJIN)ENGINEERING PLASTICS CO.,LTD."}, {"no": "9", "nameCN": "天津乐金渤天化学有限责任公司", "nameEN": "TIANJIN LG BOTIAN CHEMICAL CO.,LTD."}, {"no": "10", "nameCN": "乐金化学（惠州）化工有限公司", "nameEN": "LG CHEM HUIZHOU PETROCHEMICAL CO.,LTD."}], "feeNote": "本保单为国内贸易信用保险，采用单一费率 0.069%，不适用出口险的国家（地区）风险分类与阶梯费率表。", "note": "约定保险范围为部分适保业务投保：部分开证行的即期信用证未纳入投保；争议解决方式为仲裁（北京仲裁委员会）。拖欠认定宽限期由主险30日放宽至60日。"}}], "buyers": [], "contacts": [{"id": "id_mwuhp7uhibcvt", "type": "claims", "name": "赵婉君", "company": "", "phone": "", "ext": "9714", "email": "zhaowj_gd@", "address": "", "note": ""}, {"id": "id_mwud3dlp10hpy", "type": "customer", "name": "陈鹏漠", "company": "广东省广告集团股份有限公司", "phone": "18588641166", "ext": "", "email": "chenpengmo@gimc.cn", "address": "广东省广州市海珠区新港东路996号保利世界贸易中心G座24楼", "note": "陈鹏漠\nTEL:18588641166\nE-mail：chenpengmo@gimc.cn\n广东省广告集团股份有限公司/财务部\n广东省广州市海珠区新港东路996号保利世界贸易中心G座24楼"}, {"id": "id_mwoaf5cv4y3mn", "type": "customer", "name": "熊庭英", "company": "广州英诏日用品进出口有限公司", "phone": "13533322263", "ext": "", "email": "yaya@inzocare.com", "address": "广州市越秀区环市中路301-303号新泓汇商贸城2楼B11-B13", "note": ""}, {"id": "id_mwnd2b965osac", "type": "customer", "name": "张智", "company": "广州环球自行车工业有限公司", "phone": "020-82211970", "ext": "", "email": "zhangzhi@uccbikes.com", "address": "广州环球自行车工业有限公司 广州经济技术开发区淡水三街1号", "note": ""}, {"id": "id_mwnbdb0odx32m", "type": "claims", "name": "张艳兰", "company": "", "phone": "", "ext": "9622", "email": "zhangyl@", "address": "", "note": ""}, {"id": "id_mwnbdb0o3pru7", "type": "claims", "name": "陆丽欣", "company": "", "phone": "", "ext": "8156", "email": "lulx_gd@", "address": "", "note": ""}, {"id": "id_mwnbdb0o8ki7g", "type": "claims", "name": "黄娜", "company": "", "phone": "", "ext": "8064", "email": "huangn@", "address": "", "note": ""}, {"id": "id_mwnbdb0oa95f5", "type": "claims", "name": "谢智筠", "company": "", "phone": "", "ext": "8147", "email": "xiezj@", "address": "", "note": ""}, {"id": "id_mwnbdb0oe0z7k", "type": "claims", "name": "柳雅琪", "company": "", "phone": "", "ext": "8172", "email": "liuyaqi@", "address": "", "note": ""}, {"id": "id_mwnbdb0ozevrb", "type": "claims", "name": "梁燕铃", "company": "", "phone": "", "ext": "9708", "email": "liangyl_gd@", "address": "", "note": ""}, {"id": "id_mwnbdb0od7ki0", "type": "claims", "name": "朱文婷", "company": "", "phone": "", "ext": "9635", "email": "zhuwt_gd@", "address": "", "note": ""}]};
+const LS_KEY = "sinosure_policy_db_v2";
+
+const CUST_FIELDS = [
+  ["nameCN","客户名称（中文）",true],["nameEN","客户名称（英文）",false],
+  ["policyNo","保险单号",false],["period","保单有效期",false],
+  ["sumInsured","投保金额",false],["maxIndemnity","最高赔偿限额",false],
+  ["ratio","赔偿比例",false],["minPremium","最低保险费",false],
+  ["declareMethod","申报方式",false],["paymentTerm","支付方式",false],
+  ["businessType","业务类型",false],["excessLine","限额闲置期",false],
+  ["note","备注",false]
+];
+let BUYER_FIELDS = [
+  ["buyerName","买方名称",true],["country","买方所在国家/地区",false],
+  ["payTerm","支付方式",false],["creditDays","信用期限（天）",false],
+  ["limit","批复信用限额",false],["ratio","赔偿比例",false],
+  ["effectiveDate","限额生效日",false],["note","备注",false]
+];
+
+let state = loadState();
+
+function loadState(){
+  let saved={userPolicies:[],buyers:[],currentPolicyId:null,contacts:null};
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){const o=JSON.parse(raw);saved={userPolicies:o.userPolicies||[],buyers:o.buyers||[],currentPolicyId:o.currentPolicyId||null,
+      contacts:Array.isArray(o.contacts)?o.contacts:null};}
+  }catch(e){}
+  if(!saved.contacts) saved.contacts=JSON.parse(JSON.stringify(DEFAULT.contacts||[]));
+  if(!combinedPolicies(saved).some(p=>p.policyId===saved.currentPolicyId)){
+    saved.currentPolicyId=DEFAULT.policies[0].policyId;
+  }
+  return saved;
+}
+function combinedPolicies(saved){
+  return [...DEFAULT.policies, ...(saved?saved.userPolicies:state.userPolicies)];
+}
+function persist(){
+  localStorage.setItem(LS_KEY, JSON.stringify({userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts,currentPolicyId:state.currentPolicyId}));
+}
+function currentPolicy(){ return combinedPolicies().find(p=>p.policyId===state.currentPolicyId)||combinedPolicies()[0]; }
+function isBuiltin(id){ return DEFAULT.policies.some(p=>p.policyId===id); }
+function uid(){ return "u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ---------- 保单到期状态 ----------
+function parsePolicyEnd(p){
+  const s=p.meta.period||"";
+  const all=[...s.matchAll(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/g)];
+  if(!all.length)return null;
+  const d=all[all.length-1];
+  return new Date(+d[1],+d[2]-1,+d[3]);
+}
+function fmtLocal(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${dd}`;}
+function policyStatus(p){
+  const end=parsePolicyEnd(p);
+  if(!end)return{state:"unknown",days:null,endText:""};
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=Math.round((end-today)/86400000);
+  const endText=fmtLocal(end);
+  if(days<0)return{state:"expired",days:days,endText:endText};
+  if(days<=60)return{state:"soon",days:days,endText:endText};
+  return{state:"normal",days:days,endText:endText};
+}
+
+// ---------- 全局切换条 ----------
+function renderPolicyBar(){
+  const bar=document.getElementById("policyBar");
+  const list=combinedPolicies();
+  const cur=currentPolicy(), m=cur.meta;
+  const isDom=cur.productType==="国内贸易信用保险";
+  const st=policyStatus(cur);
+  const sumCls=st.state==="expired"?"warn-expired":st.state==="soon"?"warn-soon":"";
+  const stTag=st.state==="expired"?'<span class="st-tag expired">已过期</span>'
+    :st.state==="soon"?`<span class="st-tag soon">即将到期（剩 ${st.days} 天）</span>`:"";
+  const warnLine=st.state==="expired"
+    ?`<div class="warn-line expired">🔴 本保单已过期（截止 ${st.endText}），请核对并更新保单数据。</div>`
+    :st.state==="soon"
+    ?`<div class="warn-line soon">🟡 本保单将于 ${st.endText} 到期（剩 ${st.days} 天），请及时续保或更新台账。</div>`:"";
+  bar.innerHTML=`<div class="sel-row">
+      <label class="label" for="policySelect">当前保单：</label>
+      <select id="policySelect">${list.map(p=>{
+        const pm=p.meta;
+        const dom=p.productType==="国内贸易信用保险";
+        const ps=policyStatus(p);
+        const prefix=ps.state==="expired"?"🔴 已过期 · ":ps.state==="soon"?`🟡 剩${ps.days}天 · `:"";
+        return `<option value="${p.policyId}" ${p.policyId===state.currentPolicyId?'selected':''}>${prefix}${esc(pm.policyNo)} · ${esc(pm.insuredCN)}（${dom?"国内险":"出口险"}）</option>`;
+      }).join("")}</select>
+      <button class="btn ghost" id="barAdd">＋ 新增客户保单</button>
+    </div>
+    <div class="cur-summary ${sumCls}">
+      <span class="pt-tag ${isDom?'dom':'exp'}">${esc(cur.productType)}</span>
+      ${stTag}
+      <b>${esc(m.insuredCN)}</b>${isBuiltin(cur.policyId)?'<span class="tag-builtin">内置</span>':''}
+      <span class="muted">${esc(m.policyNo)} · ${esc(m.period)} · 最高赔偿限额 ${esc(m.maxIndemnity)} · ${esc(m.businessType||"")}</span>
+    </div>${warnLine}`;
+  document.getElementById("policySelect").onchange=e=>switchPolicy(e.target.value);
+  document.getElementById("barAdd").onclick=()=>openCust(null);
+}
+function switchPolicy(id){
+  state.currentPolicyId=id; persist();
+  renderPolicyBar(); renderAll();
+}
+
+// ---------- Tabs ----------
+document.querySelectorAll("#tabs button").forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll("#tabs button").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll("section.page").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("page-"+b.dataset.page).classList.add("active");
+    renderCurrentTab();
+  };
+});
+function renderCurrentTab(){
+  const active=document.querySelector("#tabs button.active").dataset.page;
+  if(active==="overview")renderOverview();
+  else if(active==="fee")renderFee();
+  else if(active==="country")renderCountry();
+  else if(active==="buyers")renderBuyers();
+  else if(active==="terms")renderTerms();
+  else if(active==="customers")renderCustomers();
+  else if(active==="contacts")renderContacts();
+  else if(active==="data")renderDataStat();
+}
+function renderAll(){ renderPolicyBar(); renderCurrentTab(); }
+
+// ---------- 概览 ----------
+function renderOverview(){
+  const p=currentPolicy(), m=p.meta, el=document.getElementById("overviewWrap");
+  const isDom=p.productType==="国内贸易信用保险";
+  const metaKeys=isDom?[
+    ["insuredCN","被保险人（中文）"],["insuredEN","被保险人（英文）"],["address","注册地址"],
+    ["creditCode","统一社会信用代码"],["period","保险期间"],["sumInsured","投保金额"],
+    ["maxIndemnity","最高赔偿限额"],["excessLine","限额闲置期"],
+    ["clause","条款名称"],["dispute","争议解决方式"],["coverage","约定保险范围"],
+    ["customScope","自定义范围"],["businessType","业务类型"],["declareMethod","申报方式"],
+    ["premiumCurrency","保险费币种"],["minPremium","年度最低保险费"],["premiumDeadline","保费交纳时限"]
+  ]:[
+    ["insuredCN","被保险人（中文）"],["insuredEN","被保险人（英文）"],["address","注册地址"],
+    ["creditCode","统一社会信用代码"],["period","保单有效期"],["sumInsured","投保金额"],
+    ["maxIndemnity","最高赔偿限额"],["excessLine","限额闲置期"],["countryRiskVersion","国家风险类别版本"],
+    ["clause","条款名称"],["dispute","争议解决方式"],["coverage","约定保险范围"],
+    ["paymentTerm","支付方式"],["businessType","业务类型"],["declareMethod","申报方式"],
+    ["premiumCurrency","保险费币种"],["minPremium","年度最低保险费"],["premiumDeadline","保费交纳时限"]
+  ];
+  let html=`<div class="card"><h2>① 投保人 / 被保险人与保单信息</h2><div class="grid">`+
+    metaKeys.map(([k,label])=>{const val=esc(m[k])||"—";const wide=String(m[k]||"").length>40?'grid-column:1/-1':'';return `<div class="kv" style="${wide}"><div class="k">${label}</div><div class="v">${val}</div></div>`;}).join("")+`</div></div>`;
+
+  const ex0=p.extra||{};
+  if(ex0.note){
+    html+=`<div class="card" style="border-color:#bfdbfe;background:#f0f7ff"><h2>📌 本保单特别提示</h2><div style="font-size:13.5px">${esc(ex0.note)}</div></div>`;
+  }
+
+  html+=`<div class="card"><h2>② 承保风险及赔偿比例</h2><div class="scroll"><table>
+    <thead><tr><th>承保风险</th><th>赔偿比例</th></tr></thead><tbody>`+
+    (p.risks||[]).map(r=>`<tr><td>${esc(r.risk)}</td><td><span class="pill">${esc(r.ratio)}</span></td></tr>`).join("")+
+    `</tbody></table></div></div>`;
+
+  const sl=p.selfLimit||{rows:[],note:""};
+  const slRows=(sl.rows||[]);
+  html+=`<div class="card"><h2>③ 自行掌握限额约定</h2><div class="muted" style="margin-bottom:10px">${esc(sl.note)}</div>`+
+    (slRows.length?`<div class="scroll"><table>
+    <thead><tr><th>适用范围</th><th>自行掌握限额</th><th>最高赔偿限额</th><th>赔偿比例</th><th>信用期限</th></tr></thead><tbody>`+
+    slRows.map(r=>`<tr><td>${esc(r.scope)}</td><td>${esc(r.selfLimit)}</td><td>${esc(r.maxIndemnity)}</td><td>${esc(r.ratio)}</td><td>${esc(r.term)}</td></tr>`).join("")+
+    `</tbody></table></div>`:`<div class="empty" style="padding:14px">本保单未约定自行掌握限额</div>`)+
+    (sl.excludedCountries?`<div class="muted" style="margin-top:10px">不适用国别（地区）：${esc(sl.excludedCountries)}</div>`:"")+`</div>`;
+
+  const ex=p.extra||{};
+  const secs=[];
+  if(ex.coInsured&&ex.coInsured.length){
+    secs.push({t:"共同被保险人（境内共保）",b:`<div class="scroll"><table>
+      <thead><tr><th>UOC编码</th><th>名称</th><th>关系类型</th><th>是否办理保险手续</th></tr></thead><tbody>`+
+      ex.coInsured.map(c=>`<tr><td>${esc(c.uoc)}</td><td>${esc(c.name)}</td><td>${esc(c.relation||"")}</td><td>${esc(c.handleInsurance||"")}</td></tr>`).join("")+
+      `</tbody></table></div>`});
+  }
+  if(ex.overseas&&ex.overseas.length){
+    secs.push({t:"境外关联签约主体",b:`<div class="scroll"><table>
+      <thead><tr><th>UOC编码</th><th>中文名称</th><th>英文名称</th><th>所属国家/地区</th></tr></thead><tbody>`+
+      ex.overseas.map(a=>`<tr><td>${esc(a.uoc)}</td><td>${esc(a.nameCN||"")}</td><td>${esc(a.nameEN||"")}</td><td>${esc(a.region)}</td></tr>`).join("")+
+      `</tbody></table></div>`});
+  }
+  if(ex.exportBefore){
+    const eb=ex.exportBefore;
+    secs.push({t:"出口前成本保附加险",b:`<div class="grid">
+      <div class="kv"><div class="k">方案</div><div class="v">${esc(eb.plan)}</div></div>
+      <div class="kv"><div class="k">出口前赔偿比例</div><div class="v">${esc(eb.ratio)}</div></div>
+      <div class="kv"><div class="k">出口前最高赔偿限额</div><div class="v">${esc(eb.maxAmt)}</div></div>
+      <div class="kv"><div class="k">投保范围</div><div class="v">${esc(eb.scope)}</div></div>
+    </div>`});
+  }
+  if(ex.premiumPayers&&ex.premiumPayers.length){
+    secs.push({t:"保险费交纳主体",b:`<div class="scroll"><table>
+      <thead><tr><th>UOC编码</th><th>角色</th><th>企业名称</th></tr></thead><tbody>`+
+      ex.premiumPayers.map(c=>`<tr><td>${esc(c.uoc)}</td><td>${esc(c.role)}</td><td>${esc(c.name)}</td></tr>`).join("")+
+      `</tbody></table></div>`});
+  }
+  if(ex.payees&&ex.payees.length){
+    secs.push({t:"赔款 / 追回款支付对象",b:`<div class="scroll"><table>
+      <thead><tr><th>UOC编码</th><th>角色</th><th>企业名称</th></tr></thead><tbody>`+
+      ex.payees.map(c=>`<tr><td>${esc(c.uoc)}</td><td>${esc(c.role)}</td><td>${esc(c.name)}</td></tr>`).join("")+
+      `</tbody></table></div>`});
+  }
+  const relatedContacts=(state.contacts||[]).filter(c=>c.company&&matchPolicy(c.company)&&matchPolicy(c.company).policyId===p.policyId);
+  if(relatedContacts.length){
+    secs.push({t:`本客户联系人（${relatedContacts.length} 条）`,b:`<div class="scroll"><table>
+      <thead><tr><th>类型</th><th>姓名</th><th>电话</th><th>分机</th><th>邮箱</th></tr></thead><tbody>`+
+      relatedContacts.map(c=>`<tr><td>${esc(contactTypeLabel(c.type))}</td><td>${esc(c.name)}</td>
+        <td class="nowrap">${esc(c.phone)||"—"}</td><td class="nowrap">${esc(c.ext)||"—"}</td><td>${esc(c.email)||"—"}</td></tr>`).join("")+
+      `</tbody></table></div><div class="muted" style="margin-top:6px">在「通讯录」页可维护全部理赔 / 客户联系人。</div>`});
+  }
+  if(ex.groupMembers&&ex.groupMembers.length){
+    secs.push({t:"集团成员关联清单（集团费率适用）",b:`<div class="scroll"><table>
+      <thead><tr><th>序号</th><th>集团成员名称（中文）</th><th>集团成员名称（英文）</th></tr></thead><tbody>`+
+      ex.groupMembers.map(g=>`<tr><td>${esc(g.no)}</td><td>${esc(g.nameCN)}</td><td>${esc(g.nameEN)}</td></tr>`).join("")+
+      `</tbody></table></div>`});
+  }
+  const CN="④⑤⑥⑦⑧⑨⑩⑪";
+  secs.forEach((s,i)=>{html+=`<div class="card"><h2>${CN[i]||"·"} ${s.t}</h2>${s.b}</div>`;});
+  el.innerHTML=html;
+}
+
+// ---------- 费率 ----------
+function renderFee(){
+  const p=currentPolicy();
+  const list=p.feeSchedule||[];
+  const isSingle=list.length===0&&p.rateInfo;
+  feeSingle.style.display=isSingle?"block":"none";
+  feeTableCard.style.display=isSingle?"none":"block";
+  if(isSingle){
+    const r=p.rateInfo;
+    feeSingleBox.innerHTML=`<div class="grid">
+      <div class="kv"><div class="k">${esc(r.label)}</div><div class="v"><b style="font-size:20px;color:var(--brand)">${esc(r.single)}${esc(r.unit)}</b></div></div>
+      <div class="kv"><div class="k">计费币种</div><div class="v">${esc(r.currency)}</div></div>
+      <div class="kv" style="grid-column:1/-1"><div class="k">说明</div><div class="v">${esc(r.note)}</div></div>
+    </div>`;
+    feePay.innerHTML="";feeTerm.innerHTML="";
+    feeResult.textContent="输入申报金额后点击「试算保费」";
+  }
+  const pays=[...new Set(list.map(r=>r.pay))];
+  const terms=[...new Set(list.map(r=>r.term))];
+  feePay.innerHTML=pays.map(x=>`<option>${esc(x)}</option>`).join("");
+  feeTerm.innerHTML=terms.map(x=>`<option>${esc(x)}</option>`).join("");
+  feeTable.innerHTML=`<thead><tr><th>支付方式</th><th>信用期限</th><th>A(%)</th><th>B(%)</th><th>C(%)</th><th>D(%)</th><th>E(%)</th></tr></thead><tbody>`+
+    list.map(r=>`<tr><td class="pill">${esc(r.pay)}</td><td>${esc(r.term)}</td><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${r.D}</td><td>${r.E}</td></tr>`).join("")+`</tbody>`;
+  const sp=(p.extra&&p.extra.specialRates)||[];
+  specialRateWrap.innerHTML=sp.length?`<div class="scroll"><table>
+    <thead><tr><th>类型</th><th>名称</th><th>代码</th><th>支付方式</th><th>期限</th><th>执行费率</th></tr></thead><tbody>`+
+    sp.map(s=>`<tr><td>${esc(s.type)}</td><td>${esc(s.name)}</td><td>${esc(s.code)}</td><td>${esc(s.pay)}</td><td>${esc(s.term)}</td><td><span class="pill">${esc(s.rate)}</span></td></tr>`).join("")+
+    `</tbody></table></div>`:`<div class="muted">本保单无特殊费率记录</div>`;
+  if(!isSingle) feeResult.textContent="选择条件后点击「查询 / 试算」";
+  const exf=p.extra||{};
+  feeNote.innerHTML=(exf.feeNote?esc(exf.feeNote):`本保单支付方式范围：${esc(p.meta.paymentTerm||"—")}`);
+}
+feeQuery.onclick=()=>{
+  const p=currentPolicy(), list=p.feeSchedule||[];
+  const amt=parseFloat(feeAmt.value||"0");
+  const res=document.getElementById("feeResult");
+  if(list.length===0&&p.rateInfo){
+    const r=p.rateInfo, premium=amt*r.single/100;
+    res.innerHTML=`${esc(r.label)} <div class="big">${esc(r.single)}${esc(r.unit)}</div>`+
+      (amt>0?`<div>申报金额 ${amt.toLocaleString()} 元，测算保费 ≈ <b>${premium.toFixed(2)} 元</b></div>`:"")+
+      `<div class="muted">保费为估算，实际以信保通知书为准</div>`;
+    return;
+  }
+  const pay=feePay.value, term=feeTerm.value, cls=feeClass.value;
+  const row=list.find(r=>r.pay===pay&&r.term===term);
+  if(!row){res.innerHTML=`<span style="color:var(--bad)">当前保单未找到匹配费率</span>`;return;}
+  const val=row[cls];
+  const premium=amt*val/100;
+  res.innerHTML=`${esc(pay)} · ${esc(term)} · ${cls}类国家（地区）<div class="big">${val}%</div>`+
+    (amt>0?`<div>申报金额 USD ${amt.toLocaleString()}，测算保费 ≈ <b>USD ${premium.toFixed(2)}</b></div>`:"")+
+    `<div class="muted">费率单位：%；保费为估算，实际以信保通知书为准</div>`;
+};
+
+// ---------- 国家分类 ----------
+function allRegions(){
+  const r=DEFAULT.reference;
+  return [...r.countries.map(c=>({...c,type:"country"})),
+    ...r.territories.map(c=>({...c,type:"territory"})),
+    ...r.chinaRef.map(c=>({...c,type:"china"}))];
+}
+function renderCountry(){
+  const p=currentPolicy();
+  countryNote.innerHTML = p.productType==="国内贸易信用保险"
+    ? `⚠️ 当前保单「${esc(p.meta.insuredCN)}」为国内贸易信用保险，承保境内买方，<b>不适用国别风险分类</b>；下表为出口险通用参考表，仅供其他出口保单查用。`
+    : `当前保单「${esc(p.meta.insuredCN)}」适用《短期险国家（地区）风险分类表》2018版。`;
+  const q=countrySearch.value.trim().toLowerCase(), f=countryFilter.value;
+  let list=allRegions();
+  if(f!=="all")list=list.filter(x=>x.type===f);
+  if(q)list=list.filter(x=>x.name.toLowerCase().includes(q)||x.code.toLowerCase().includes(q)||x.class.toLowerCase().includes(q));
+  const label={country:"国家",territory:"地区",china:"中国参考"};
+  countryTable.innerHTML=`<thead><tr><th>代码</th><th>名称</th><th>分类</th><th>类别</th></tr></thead><tbody>`+
+    list.map(c=>`<tr><td>${esc(c.code)}</td><td>${esc(c.name)}</td><td><span class="badge cls-${esc(c.class)}">${esc(c.class)}</span></td><td class="muted">${label[c.type]}</td></tr>`).join("")+`</tbody>`;
+  countryStat.textContent=`共 ${list.length} 条`;
+}
+countrySearch.oninput=renderCountry; countryFilter.onchange=renderCountry;
+
+// ---------- 买方登记 ----------
+function renderBuyers(){
+  const p=currentPolicy();
+  BUYER_FIELDS[1][1]=(p.productType==="国内贸易信用保险")?"买方所在地（省市）":"买方所在国家/地区";
+  const q=buyerSearch.value.trim().toLowerCase();
+  let list=state.buyers.filter(b=>b.policyId===p.policyId);
+  if(q)list=list.filter(b=>(b.buyerName+b.country+b.note).toLowerCase().includes(q));
+  buyerStat.textContent=`当前保单共 ${list.length} 条登记`;
+  if(!list){}
+  buyerTable.innerHTML=`<thead><tr><th>买方名称</th><th>国家/地区</th><th>支付方式</th><th>信用期限</th><th>批复限额</th><th>赔偿比例</th><th>生效日</th><th>备注</th><th>操作</th></tr></thead><tbody>`+
+    (list.length?list.map(b=>`<tr>
+      <td>${esc(b.buyerName)}</td><td>${esc(b.country)}</td><td>${esc(b.payTerm)}</td>
+      <td>${esc(b.creditDays)}</td><td>${esc(b.limit)}</td><td>${esc(b.ratio)}</td>
+      <td>${esc(b.effectiveDate)}</td><td>${esc(b.note)}</td>
+      <td class="row-actions"><button class="btn sm ghost" data-edit="${b.id}">编辑</button> <button class="btn sm danger" data-del="${b.id}">删除</button></td>
+    </tr>`).join(""):`<tr><td colspan="9" class="empty">暂无买方登记，点击「登记买方」录入</td></tr>`)+`</tbody>`;
+  buyerTable.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openBuyer(b.dataset.edit));
+  buyerTable.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    if(confirm("确认删除该买方登记？")){state.buyers=state.buyers.filter(x=>x.id!==b.dataset.del);persist();renderBuyers();}
+  });
+}
+buyerSearch.oninput=renderBuyers;
+
+function regionOptions(){
+  return allRegions().map(c=>`<option value="${esc(c.name)}（${esc(c.code)} · ${esc(c.class)}）">${esc(c.name)}（${esc(c.code)} · ${esc(c.class)}）</option>`).join("");
+}
+function buildForm(fields,data,extraSelect){
+  return fields.map(([key,label,req])=>{
+    let control;
+    if(key==="country"){
+      const isDom=(currentPolicy().productType==="国内贸易信用保险");
+      control=isDom
+        ? `<input type="text" name="${key}" value="${esc(data?.[key]||"")}" placeholder="如 江苏省苏州市">`
+        : `<select name="${key}">${regionOptions()}</select>`;
+    }else if(key==="note"){
+      control=`<textarea name="${key}" rows="2">${esc(data?.[key]||"")}</textarea>`;
+    }else{
+      control=`<input type="text" name="${key}" value="${esc(data?.[key]||"")}">`;
+    }
+    return `<div class="${key==='note'||key==='nameEN'?'full':''}"><label>${req?"* ":""}${label}</label>${control}</div>`;
+  }).join("");
+}
+function collectForm(formId,fields){
+  const el=document.getElementById(formId),o={};
+  fields.forEach(([k])=>{o[k]=el.querySelector(`[name="${k}"]`).value.trim();});
+  return o;
+}
+let editingBuyer=null;
+function openBuyer(id){
+  editingBuyer=id||null;
+  const b=id?state.buyers.find(x=>x.id===id):null;
+  document.getElementById("buyerModalTitle").textContent=b?"编辑买方 / 限额":"登记买方 / 限额";
+  document.getElementById("buyerForm").innerHTML=buildForm(BUYER_FIELDS,b||{});
+  document.getElementById("buyerModal").classList.add("show");
+}
+buyerAdd.onclick=()=>openBuyer(null);
+buyerSave.onclick=()=>{
+  const o=collectForm("buyerForm",BUYER_FIELDS);
+  if(!o.buyerName){alert("请填写买方名称");return;}
+  o.policyId=currentPolicy().policyId;
+  if(editingBuyer){Object.assign(state.buyers.find(x=>x.id===editingBuyer),o);}
+  else{o.id=uid();state.buyers.push(o);}
+  persist();document.getElementById("buyerModal").classList.remove("show");renderBuyers();
+};
+
+// ---------- 特约条款 ----------
+function renderTerms(){
+  const p=currentPolicy();
+  termList.innerHTML=(p.specialTerms||[]).map(t=>
+    `<details class="term-item"><summary>${esc(t.no)} ${esc(t.title)}</summary><div class="body">${esc(t.summary)}</div></details>`).join("")
+    ||`<div class="muted">本保单暂无特约条款记录</div>`;
+}
+
+// ---------- 客户台账 ----------
+function renderCustomers(){
+  const q=custSearch.value.trim().toLowerCase();
+  let list=combinedPolicies();
+  if(q)list=list.filter(c=>(c.meta.insuredCN+c.meta.policyNo).toLowerCase().includes(q));
+  custStat.textContent=`共 ${list.length} 个客户保单`;
+  custTable.innerHTML=`<thead><tr><th>客户名称</th><th>保单号</th><th>保单期间</th><th>投保金额</th><th>最高赔偿限额</th><th>赔偿比例</th><th>最低保费</th><th>业务类型</th><th>状态</th><th>操作</th></tr></thead><tbody>`+
+    list.map(c=>{
+      const m=c.meta, built=isBuiltin(c.policyId);
+      const st=policyStatus(c);
+      const rowCls=st.state==="expired"?"row-expired":st.state==="soon"?"row-soon":"";
+      const stBadge=st.state==="expired"?'<span class="st-tag expired">已过期</span>'
+        :st.state==="soon"?`<span class="st-tag soon">剩 ${st.days} 天</span>`:'<span class="muted">正常</span>';
+      return `<tr class="${rowCls}">
+        <td>${esc(m.insuredCN)}${m.insuredEN?`<div class="muted">${esc(m.insuredEN)}</div>`:""}${built?'<span class="tag-builtin">内置只读</span>':""}</td>
+        <td>${esc(m.policyNo)}</td><td>${esc(m.period)}</td><td>${esc(m.sumInsured)}</td>
+        <td>${esc(m.maxIndemnity)}</td><td>${esc(m.ratio||"")}</td><td>${esc(m.minPremium||"")}</td>
+        <td>${esc(m.businessType||"")}</td>
+        <td>${stBadge}</td>
+        <td class="row-actions">${built?`<span class="muted">—</span>`:
+          `<button class="btn sm ghost" data-switch="${c.policyId}">查看</button> <button class="btn sm ghost" data-edit="${c.policyId}">编辑</button> <button class="btn sm danger" data-del="${c.policyId}">删除</button>`}</td>
+      </tr>`;
+    }).join("")+`</tbody>`;
+  custTable.querySelectorAll("[data-switch]").forEach(b=>b.onclick=()=>{switchPolicy(b.dataset.switch);document.querySelector('[data-page=overview]').click();});
+  custTable.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openCust(b.dataset.edit));
+  custTable.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    if(confirm("确认删除该客户及其名下买方登记？")){
+      state.userPolicies=state.userPolicies.filter(x=>x.policyId!==b.dataset.del);
+      state.buyers=state.buyers.filter(x=>x.policyId!==b.dataset.del);
+      if(state.currentPolicyId===b.dataset.del)state.currentPolicyId=DEFAULT.policies[0].policyId;
+      persist();renderAll();
+    }
+  });
+}
+custSearch.oninput=renderCustomers;
+
+let editingCust=null;
+function openCust(id){
+  editingCust=id||null;
+  const c=id?combinedPolicies().find(x=>x.policyId===id):null;
+  const formData=c?{
+    nameCN:c.meta.insuredCN,nameEN:c.meta.insuredEN,policyNo:c.meta.policyNo,period:c.meta.period,
+    sumInsured:c.meta.sumInsured,maxIndemnity:c.meta.maxIndemnity,ratio:c.meta.ratio||"",minPremium:c.meta.minPremium||"",
+    declareMethod:c.meta.declareMethod,paymentTerm:c.meta.paymentTerm,businessType:c.meta.businessType,
+    excessLine:c.meta.excessLine,note:(c.extra&&c.extra.note)||""
+  }:null;
+  document.getElementById("custModalTitle").textContent=c?"编辑客户保单":"新增客户保单";
+  document.getElementById("custForm").innerHTML=buildForm(CUST_FIELDS,formData);
+  document.getElementById("custModal").classList.add("show");
+}
+custAdd.onclick=()=>openCust(null);
+custSave.onclick=()=>{
+  const o=collectForm("custForm",CUST_FIELDS);
+  if(!o.nameCN){alert("请填写客户名称（中文）");return;}
+  const meta={insuredCN:o.nameCN,insuredEN:o.nameEN,policyNo:o.policyNo,period:o.period,sumInsured:o.sumInsured,
+    maxIndemnity:o.maxIndemnity,ratio:o.ratio,minPremium:o.minPremium,declareMethod:o.declareMethod,
+    paymentTerm:o.paymentTerm,businessType:o.businessType,excessLine:o.excessLine};
+  if(editingCust){
+    const t=state.userPolicies.find(x=>x.policyId===editingCust);
+    t.meta=meta; t.extra={note:o.note};
+  }else{
+    const np={policyId:uid(),meta,risks:[],selfLimit:{rows:[],excludedCountries:""},feeSchedule:[],specialTerms:[],extra:{note:o.note,coInsured:[],overseas:[],premiumPayers:[],payees:[],exportBefore:null,specialRates:[]}};
+    state.userPolicies.push(np); state.currentPolicyId=np.policyId;
+  }
+  persist();document.getElementById("custModal").classList.remove("show");renderAll();
+};
+
+
+// ---------- 通讯录 ----------
+const CONTACT_TYPES=[["customer","客户联系人"],["claims","理赔联系人"]];
+function contactTypeLabel(t){
+  if(t==="claims")return "理赔联系人";
+  if(t==="customer")return "客户联系人";
+  return t||"其他";
+}
+function matchPolicy(company){
+  if(!company)return null;
+  const c=company.replace(/\s/g,"");
+  return combinedPolicies().find(p=>{
+    const a=(p.meta.insuredCN||"").replace(/\s/g,"");
+    return a&&(a===c||a.includes(c)||c.includes(a));
+  })||null;
+}
+function renderContacts(){
+  const q=contactSearch.value.trim().toLowerCase(), ft=contactType.value;
+  let list=(state.contacts||[]).slice();
+  if(ft!=="all")list=list.filter(c=>c.type===ft);
+  if(q)list=list.filter(c=>[c.name,c.company,c.phone,c.ext,c.email,c.address,c.note].join(" ").toLowerCase().includes(q));
+  list.sort((a,b)=>String(a.type).localeCompare(String(b.type))||String(a.name).localeCompare(String(b.name),"zh"));
+  const total=(state.contacts||[]).length;
+  const claims=(state.contacts||[]).filter(c=>c.type==="claims").length;
+  contactStat.textContent=`共 ${total} 条（理赔 ${claims} / 客户 ${total-claims}），当前筛选 ${list.length} 条`;
+  contactTable.innerHTML=`<thead><tr><th>类型</th><th>姓名</th><th>单位</th><th>电话</th><th>分机</th><th>邮箱</th><th>地址</th><th>备注</th><th>操作</th></tr></thead><tbody>`+
+    (list.length?list.map(c=>{
+      const pol=matchPolicy(c.company);
+      const badge=c.type==="claims"
+        ? `<span style="background:#eef2ff;color:#3730a3;border-radius:10px;padding:2px 8px;font-size:12px">理赔联系人</span>`
+        : `<span style="background:#ecfdf5;color:#047857;border-radius:10px;padding:2px 8px;font-size:12px">客户联系人</span>`;
+      return `<tr>
+        <td class="nowrap">${badge}</td>
+        <td class="nowrap"><b>${esc(c.name)}</b></td>
+        <td>${esc(c.company)||"—"}${pol?`<div class="muted">保单 ${esc(pol.meta.policyNo)}</div>`:""}</td>
+        <td class="nowrap">${esc(c.phone)||"—"}</td><td class="nowrap">${esc(c.ext)||"—"}</td>
+        <td class="nowrap">${esc(c.email)||"—"}</td>
+        <td>${esc(c.address)||"—"}</td>
+        <td>${esc((c.note||"").replace(/\\n/g," / "))||"—"}</td>
+        <td class="row-actions"><button class="btn sm ghost" data-cedit="${esc(c.id)}">编辑</button> <button class="btn sm danger" data-cdel="${esc(c.id)}">删除</button></td>
+      </tr>`;}).join(""):`<tr><td colspan="9" class="empty">暂无联系人，点击「新增联系人」录入</td></tr>`)+`</tbody>`;
+  contactTable.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>openContact(b.dataset.cedit));
+  contactTable.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>{
+    if(confirm("确认删除该联系人？")){
+      state.contacts=state.contacts.filter(x=>x.id!==b.dataset.cdel);
+      persist();renderContacts();renderDataStat();
+    }
+  });
+}
+contactSearch.oninput=renderContacts; contactType.onchange=renderContacts;
+
+let editingContact=null;
+function buildContactForm(d){
+  d=d||{};
+  const typeSel=`<select name="type">`+CONTACT_TYPES.map(([v,l])=>`<option value="${v}" ${d.type===v?"selected":""}>${l}</option>`).join("")+`</select>`;
+  const f=(k,label,req,full)=>`<div class="${full?"full":""}"><label>${req?"* ":""}${label}</label>
+    <input type="text" name="${k}" value="${esc(d[k]||"")}"></div>`;
+  return `<div><label>类型</label>${typeSel}</div>`+
+    f("name","姓名",true)+f("company","单位",false)+f("phone","电话",false)+
+    f("ext","分机 / 内部号",false)+f("email","邮箱",false)+
+    `<div class="full"><label>地址</label><input type="text" name="address" value="${esc(d.address||"")}"></div>`+
+    `<div class="full"><label>备注</label><textarea name="note" rows="3">${esc(d.note||"")}</textarea></div>`;
+}
+function openContact(id){
+  editingContact=id||null;
+  const c=id?state.contacts.find(x=>x.id===id):null;
+  document.getElementById("contactModalTitle").textContent=c?"编辑联系人":"新增联系人";
+  document.getElementById("contactForm").innerHTML=buildContactForm(c);
+  document.getElementById("contactModal").classList.add("show");
+}
+contactAdd.onclick=()=>openContact(null);
+contactSave.onclick=()=>{
+  const el=document.getElementById("contactForm");
+  const o={};
+  ["type","name","company","phone","ext","email","address","note"].forEach(k=>{o[k]=el.querySelector(`[name="${k}"]`).value.trim();});
+  if(!o.name){alert("请填写姓名");return;}
+  if(editingContact){Object.assign(state.contacts.find(x=>x.id===editingContact),o);}
+  else{o.id=uid();state.contacts.push(o);}
+  persist();document.getElementById("contactModal").classList.remove("show");
+  renderContacts();renderDataStat();
+};
+function mergeContacts(arr){
+  let add=0,upd=0,skip=0;
+  arr.forEach(c=>{
+    if(!c||!c.name){skip++;return;}
+    const exist=state.contacts.find(x=>x.id&&x.id===c.id)||state.contacts.find(x=>x.name===c.name&&(x.phone||"")===(c.phone||""));
+    const FIELDS=["type","company","phone","ext","email","address","note"];
+    if(exist){
+      // 只覆盖导入文件中确实提供的字段，避免把已有信息冲成空值
+      FIELDS.forEach(k=>{ if(Object.prototype.hasOwnProperty.call(c,k)&&c[k]!==null) exist[k]=String(c[k]); });
+      upd++;
+    }else{
+      const rec={id:c.id||uid(),type:c.type||"customer",name:c.name,company:c.company||"",phone:c.phone||"",
+        ext:c.ext||"",email:c.email||"",address:c.address||"",note:c.note||""};
+      state.contacts.push(rec);add++;
+    }
+  });
+  return {add,upd,skip};
+}
+contactExport.onclick=()=>{
+  const payload={app:"sinosure-policy-db",exportedAt:new Date().toISOString(),count:state.contacts.length,contacts:state.contacts};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`通讯录备份_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();URL.revokeObjectURL(blob);
+};
+contactImport.onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const o=JSON.parse(reader.result);
+      const arr=Array.isArray(o)?o:(Array.isArray(o.contacts)?o.contacts:null);
+      if(!arr)throw new Error("未找到 contacts 数组");
+      const r=mergeContacts(arr);
+      persist();renderContacts();renderDataStat();
+      alert(`导入完成：新增 ${r.add} 条，更新 ${r.upd} 条，跳过 ${r.skip} 条，当前共 ${state.contacts.length} 条。`);
+    }catch(err){alert("导入失败："+err.message);}
+    e.target.value="";
+  };
+  reader.readAsText(f);
+};
+
+// ---------- 备份 ----------
+function renderDataStat(){
+  const cp=combinedPolicies();
+  dataStat.innerHTML=`当前本机记录：客户保单 <b>${cp.length}</b> 个（内置 ${DEFAULT.policies.length} + 自录 ${state.userPolicies.length}），买方登记 <b>${state.buyers.length}</b> 条，通讯录 <b>${(state.contacts||[]).length}</b> 条；参考数据：${allRegions().length} 条国家地区 + ${DEFAULT.policies.reduce((s,p)=>s+(p.feeSchedule||[]).length,0)} 档费率。`;
+}
+document.getElementById("btnExport").onclick=()=>{
+  const payload={exportedAt:new Date().toISOString(),version:2,
+    reference:DEFAULT.reference,
+    builtinPolicies:DEFAULT.policies.map(p=>p.policyId),
+    userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`保单台账备份_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();URL.revokeObjectURL(blob);
+};
+document.getElementById("fileImport").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const o=JSON.parse(reader.result);
+      if(!o.userPolicies||!o.buyers)throw new Error("格式不正确");
+      state.userPolicies=o.userPolicies;state.buyers=o.buyers;
+      if(Array.isArray(o.contacts))state.contacts=o.contacts;
+      if(!combinedPolicies().some(p=>p.policyId===state.currentPolicyId))state.currentPolicyId=DEFAULT.policies[0].policyId;
+      persist();renderAll();alert("导入成功");
+    }catch(err){alert("导入失败："+err.message);}
+    e.target.value="";
+  };
+  reader.readAsText(f);
+};
+document.getElementById("btnReset").onclick=()=>{
+  if(confirm("将清空自录客户与买方，恢复内置省广、省纺两条参考保单，确认？")){
+    state.userPolicies=[];state.buyers=[];state.currentPolicyId=DEFAULT.policies[0].policyId;
+    persist();renderAll();
+  }
+};
+document.getElementById("btnClear").onclick=()=>{
+  if(confirm("确认清空全部自录的客户与买方数据？内置参考保单不受影响。")){
+    state.userPolicies=[];state.buyers=[];persist();renderAll();
+  }
+};
+
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.close).classList.remove("show"));
+document.querySelectorAll(".modal-mask").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show");}));
+
+renderPolicyBar();renderCurrentTab();
+</script>
+</body>
+</html>
