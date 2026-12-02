@@ -97,6 +97,14 @@ input[type=text],input[type=date],input[type=number],select,textarea{min-width:1
 #contactTable td:nth-child(2){min-width:64px}
 #contactTable td:nth-child(1){width:1%}
 #contactTable td:nth-child(5){width:1%}
+/* 产品大类 / 子类标签 */
+.cat-tag{padding:2px 9px;border-radius:10px;font-size:12px;white-space:nowrap}
+.cat-tag.trade{background:#dbeafe;color:#1d4ed8}
+.cat-tag.project{background:#fce7f3;color:#be185d}
+.sub-tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;background:#f3f4f6;color:var(--sub)}
+.cust-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dept-block{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.dept-block h3{font-size:14px;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -170,6 +178,11 @@ input[type=text],input[type=date],input[type=number],select,textarea{min-width:1
       </div>
       <div class="scroll"><table id="buyerTable"></table></div>
     </div>
+    <div class="card" id="limitCard" style="display:none">
+      <h2>保单已批复买方限额（PDF 摘录）</h2>
+      <div class="muted" id="limitTotal"></div>
+      <div class="scroll"><table id="limitTable"></table></div>
+    </div>
   </section>
 
   <!-- 特约条款 -->
@@ -183,6 +196,20 @@ input[type=text],input[type=date],input[type=number],select,textarea{min-width:1
       <h2>客户保单台账</h2>
       <div class="tools">
         <input type="text" id="custSearch" placeholder="搜索客户名称 / 保单号">
+        <select id="custFilter">
+          <option value="">全部产品</option>
+          <optgroup label="贸易险">
+            <option value="SCH">SCH 短期出口综合险</option>
+            <option value="SSM">SSM 中小企业综合险</option>
+            <option value="国内贸易险">国内贸易险</option>
+          </optgroup>
+          <optgroup label="项目险">
+            <option value="海外投资股权">海外投资股权保险</option>
+            <option value="海外投资债权">海外投资债权保险</option>
+            <option value="中长期买方信贷">中长期买方信贷保险</option>
+            <option value="中长期卖方信贷">中长期卖方信贷保险</option>
+          </optgroup>
+        </select>
         <button class="btn primary" id="custAdd">＋ 新增客户保单</button>
         <span class="stat" id="custStat"></span>
       </div>
@@ -194,16 +221,21 @@ input[type=text],input[type=date],input[type=number],select,textarea{min-width:1
   <section class="page" id="page-contacts">
     <div class="card">
       <h2>通讯录 · 理赔 / 客户联系人</h2>
-      <div class="muted" style="margin-bottom:10px">通讯录为全局共享（不随保单切换）；客户联系人会按单位名称自动匹配已登记保单。原始备份中部分理赔联系人邮箱缺少域名后缀（如 <b>zhaowj_gd@</b>），已按原样保留，可点「编辑」补全。</div>
+      <div class="muted" style="margin-bottom:10px">通讯录为全局共享（不随保单切换）；客户联系人会按单位名称自动匹配已登记保单。联系人与内部员工数据均由外部 contacts.json 加载，不在页面内预置；部分理赔联系人邮箱缺少域名后缀，可点「编辑」补全。下方「内部员工」为分公司部门通讯录，只读展示。</div>
       <div class="tools">
-        <input type="text" id="contactSearch" placeholder="搜索姓名 / 单位 / 电话 / 分机 / 邮箱 / 地址">
-        <select id="contactType"><option value="all">全部类型</option><option value="claims">理赔联系人</option><option value="customer">客户联系人</option></select>
+        <input type="text" id="contactSearch" placeholder="搜索姓名 / 单位 / 职务 / 电话 / 分机 / 邮箱 / 地址">
+        <select id="contactType"><option value="all">全部类型</option><option value="claims">理赔联系人</option><option value="customer">客户联系人</option><option value="staff">内部员工</option></select>
         <button class="btn primary" id="contactAdd">＋ 新增联系人</button>
         <button class="btn ghost" id="contactExport">⬇ 导出通讯录 JSON</button>
         <label class="btn ghost" style="cursor:pointer">⬆ 导入通讯录 JSON<input type="file" id="contactImport" accept=".json" hidden></label>
         <span class="stat" id="contactStat"></span>
       </div>
       <div class="scroll"><table id="contactTable"></table></div>
+    </div>
+    <div class="card" id="staffCard" style="margin-top:16px">
+      <h2>内部员工 · 分公司部门通讯录</h2>
+      <div class="muted" id="staffMeta" style="margin-bottom:10px"></div>
+      <div class="scroll"><table id="staffTable"></table></div>
     </div>
   </section>
 
@@ -258,8 +290,8 @@ input[type=text],input[type=date],input[type=number],select,textarea{min-width:1
 </div>
 
 <script>
-const DEFAULT = {"reference":{"countries":[{"code":"AFG","name":"阿富汗","class":"D2"},{"code":"ALB","name":"阿尔巴尼亚","class":"C1"},{"code":"DZA","name":"阿尔及利亚","class":"C2"},{"code":"AND","name":"安道尔","class":"B1"},{"code":"AGO","name":"安哥拉","class":"D1"},{"code":"ATG","name":"安提瓜和巴布达","class":"C2"},{"code":"ARG","name":"阿根廷","class":"D1"},{"code":"ARM","name":"亚美尼亚","class":"C1"},{"code":"AUS","name":"澳大利亚","class":"A2"},{"code":"AUT","name":"奥地利","class":"A2"},{"code":"AZE","name":"阿塞拜疆","class":"C2"},{"code":"BHS","name":"巴哈马","class":"C1"},{"code":"BHR","name":"巴林","class":"B2"},{"code":"BGD","name":"孟加拉国","class":"C2"},{"code":"BRB","name":"巴巴多斯","class":"B2"},{"code":"BLR","name":"白俄罗斯","class":"C2"},{"code":"BEL","name":"比利时","class":"A2"},{"code":"BLZ","name":"伯利兹","class":"C2"},{"code":"BEN","name":"贝宁","class":"D1"},{"code":"BTN","name":"不丹","class":"D1"},{"code":"BOL","name":"玻利维亚","class":"C2"},{"code":"BIH","name":"波斯尼亚和黑塞哥维那","class":"C1"},{"code":"BWA","name":"博茨瓦纳","class":"B2"},{"code":"BRA","name":"巴西","class":"C2"},{"code":"BRN","name":"文莱达鲁萨兰国","class":"B2"},{"code":"BGR","name":"保加利亚","class":"C1"},{"code":"BFA","name":"布基纳法索","class":"D2"},{"code":"BDI","name":"布隆迪","class":"D2"},{"code":"KHM","name":"柬埔寨","class":"C2"},{"code":"CMR","name":"喀麦隆","class":"D1"},{"code":"CAN","name":"加拿大","class":"A2"},{"code":"CPV","name":"佛得角","class":"C1"},{"code":"CAF","name":"中非共和国","class":"E"},{"code":"TCD","name":"乍得","class":"D2"},{"code":"CHL","name":"智利","class":"B1"},{"code":"COL","name":"哥伦比亚","class":"C2"},{"code":"COM","name":"科摩罗","class":"D2"},{"code":"COG","name":"刚果","class":"D2"},{"code":"COD","name":"刚果民主共和国","class":"D2"},{"code":"CRI","name":"哥斯达黎加","class":"C1"},{"code":"CIV","name":"科特迪瓦","class":"D1"},{"code":"HRV","name":"克罗地亚","class":"B2"},{"code":"CUB","name":"古巴","class":"D2"},{"code":"CYP","name":"塞浦路斯","class":"C1"},{"code":"CZE","name":"捷克共和国","class":"B1"},{"code":"DNK","name":"丹麦","class":"A2"},{"code":"DJI","name":"吉布提","class":"D1"},{"code":"DMA","name":"多米尼克","class":"C1"},{"code":"DOM","name":"多米尼加共和国","class":"C2"},{"code":"TMP","name":"东帝汶","class":"D2"},{"code":"ECU","name":"厄瓜多尔","class":"D1"},{"code":"EGY","name":"埃及","class":"C2"},{"code":"SLV","name":"萨尔瓦多","class":"C2"},{"code":"GNQ","name":"赤道几内亚","class":"D1"},{"code":"ERI","name":"厄立特里亚","class":"D1"},{"code":"EST","name":"爱沙尼亚","class":"B2"},{"code":"ETH","name":"埃塞俄比亚","class":"D1"},{"code":"FJI","name":"斐济","class":"C2"},{"code":"FIN","name":"芬兰","class":"A2"},{"code":"FRA","name":"法国","class":"A2"},{"code":"GAB","name":"加蓬","class":"D1"},{"code":"GMB","name":"冈比亚","class":"D2"},{"code":"GEO","name":"格鲁吉亚","class":"C1"},{"code":"DEU","name":"德国","class":"A2"},{"code":"GHA","name":"加纳","class":"D1"},{"code":"GRC","name":"希腊","class":"C1"},{"code":"GRD","name":"格林纳达","class":"C2"},{"code":"GTM","name":"危地马拉","class":"C2"},{"code":"GIN","name":"几内亚","class":"D2"},{"code":"GNB","name":"几内亚比绍","class":"D2"},{"code":"GUY","name":"圭亚那","class":"C2"},{"code":"HTI","name":"海地","class":"D2"},{"code":"HND","name":"洪都拉斯","class":"D1"},{"code":"HUN","name":"匈牙利","class":"B2"},{"code":"ISL","name":"冰岛","class":"B1"},{"code":"IND","name":"印度","class":"C1"},{"code":"IDN","name":"印度尼西亚","class":"C2"},{"code":"IRN","name":"伊朗伊斯兰共和国","class":"C2"},{"code":"IRQ","name":"伊拉克","class":"D1"},{"code":"IRL","name":"爱尔兰","class":"B1"},{"code":"ISR","name":"以色列","class":"B1"},{"code":"ITA","name":"意大利","class":"B2"},{"code":"JAM","name":"牙买加","class":"C1"},{"code":"JPN","name":"日本","class":"A2"},{"code":"JOR","name":"约旦","class":"C1"},{"code":"KAZ","name":"哈萨克斯坦","class":"C2"},{"code":"KEN","name":"肯尼亚","class":"D1"},{"code":"KIR","name":"基里巴斯共和国","class":"D1"},{"code":"PRK","name":"朝鲜民主主义人民共和国","class":"D2"},{"code":"KOR","name":"大韩民国","class":"B2"},{"code":"KWT","name":"科威特","class":"B2"},{"code":"KGZ","name":"吉尔吉斯斯坦","class":"D2"},{"code":"LAO","name":"老挝人民民主共和国","class":"C2"},{"code":"LVA","name":"拉脱维亚","class":"C1"},{"code":"LBN","name":"黎巴嫩","class":"C2"},{"code":"LSO","name":"莱索托","class":"D1"},{"code":"LBR","name":"利比里亚","class":"D2"},{"code":"LBY","name":"阿拉伯利比亚民众国","class":"D2"},{"code":"LIE","name":"列支敦士登","class":"B1"},{"code":"LTU","name":"立陶宛","class":"B2"},{"code":"LUX","name":"卢森堡","class":"A1"},{"code":"MKD","name":"马其顿共和国","class":"C1"},{"code":"MDG","name":"马达加斯加","class":"D1"},{"code":"MWI","name":"马拉维","class":"D2"},{"code":"MYS","name":"马来西亚","class":"B2"},{"code":"MDV","name":"马尔代夫","class":"C2"},{"code":"MLI","name":"马里","class":"D2"},{"code":"MLT","name":"马耳他","class":"B2"},{"code":"MHL","name":"马绍尔群岛","class":"D2"},{"code":"MRT","name":"毛里塔尼亚","class":"D2"},{"code":"MUS","name":"毛里求斯","class":"B2"},{"code":"MEX","name":"墨西哥","class":"B2"},{"code":"FSM","name":"密克罗尼西亚联邦","class":"D1"},{"code":"MDA","name":"摩尔多瓦","class":"C1"},{"code":"MCO","name":"摩纳哥","class":"B1"},{"code":"MNG","name":"蒙古","class":"D1"},{"code":"MNE","name":"黑山共和国","class":"C2"},{"code":"MAR","name":"摩洛哥","class":"C1"},{"code":"MOZ","name":"莫桑比克","class":"D2"},{"code":"MMR","name":"缅甸","class":"D1"},{"code":"NAM","name":"纳米比亚","class":"C1"},{"code":"NRU","name":"瑙鲁","class":"D1"},{"code":"NPL","name":"尼泊尔","class":"C2"},{"code":"NLD","name":"荷兰","class":"B1"},{"code":"NZL","name":"新西兰","class":"A2"},{"code":"NIC","name":"尼加拉瓜","class":"C2"},{"code":"NER","name":"尼日尔","class":"D2"},{"code":"NGA","name":"尼日利亚","class":"D2"},{"code":"NOR","name":"挪威","class":"A2"},{"code":"OMN","name":"阿曼","class":"B2"},{"code":"PAK","name":"巴基斯坦","class":"D1"},{"code":"PLW","name":"帕劳","class":"D2"},{"code":"PAN","name":"巴拿马","class":"C1"},{"code":"PNG","name":"巴布亚新几内亚","class":"C2"},{"code":"PRY","name":"巴拉圭","class":"C2"},{"code":"PER","name":"秘鲁","class":"C1"},{"code":"PHL","name":"菲律宾","class":"C1"},{"code":"POL","name":"波兰","class":"B2"},{"code":"PRT","name":"葡萄牙","class":"B2"},{"code":"QAT","name":"卡塔尔","class":"B2"},{"code":"ROU","name":"罗马尼亚","class":"B2"},{"code":"RUS","name":"俄罗斯联邦","class":"C2"},{"code":"RWA","name":"卢旺达","class":"D2"},{"code":"KNA","name":"圣基茨和尼维斯","class":"D1"},{"code":"LCA","name":"圣卢西亚","class":"D1"},{"code":"VCT","name":"圣文森特和格林纳丁斯","class":"D1"},{"code":"WSM","name":"萨摩亚","class":"C2"},{"code":"SMR","name":"圣马力诺","class":"B2"},{"code":"STP","name":"圣多美和普林西比","class":"D2"},{"code":"SAU","name":"沙特阿拉伯","class":"B2"},{"code":"SEN","name":"塞内加尔","class":"D1"},{"code":"SRB","name":"塞尔维亚共和国","class":"C1"},{"code":"SYC","name":"塞舌尔","class":"C2"},{"code":"SLE","name":"塞拉利昂","class":"D2"},{"code":"SGP","name":"新加坡","class":"A1"},{"code":"SVK","name":"斯洛伐克","class":"B2"},{"code":"SVN","name":"斯洛文尼亚","class":"B2"},{"code":"SLB","name":"所罗门群岛","class":"D2"},{"code":"SOM","name":"索马里","class":"E"},{"code":"ZAF","name":"南非","class":"C1"},{"code":"SSD","name":"南苏丹","class":"D2"},{"code":"ESP","name":"西班牙","class":"B1"},{"code":"LKA","name":"斯里兰卡","class":"C2"},{"code":"SDN","name":"苏丹","class":"D2"},{"code":"SUR","name":"苏里南","class":"D1"},{"code":"SWZ","name":"斯威士兰","class":"D1"},{"code":"SWE","name":"瑞典","class":"A2"},{"code":"CHE","name":"瑞士","class":"A1"},{"code":"SYR","name":"阿拉伯叙利亚共和国","class":"D2"},{"code":"TJK","name":"塔吉克斯坦","class":"D2"},{"code":"TZA","name":"坦桑尼亚联合共和国","class":"D1"},{"code":"THA","name":"泰国","class":"B2"},{"code":"TGO","name":"多哥","class":"D2"},{"code":"TON","name":"汤加","class":"C2"},{"code":"TTO","name":"特利尼达和多巴哥","class":"C1"},{"code":"TUN","name":"突尼斯","class":"C2"},{"code":"TUR","name":"土耳其","class":"C2"},{"code":"TKM","name":"土库曼斯坦","class":"D1"},{"code":"TUV","name":"图瓦卢","class":"D2"},{"code":"UGA","name":"乌干达","class":"D1"},{"code":"UKR","name":"乌克兰","class":"D1"},{"code":"ARE","name":"阿拉伯联合酋长国","class":"B2"},{"code":"GBR","name":"大不列颠及北爱尔兰联合王国","class":"A2"},{"code":"USA","name":"美利坚合众国","class":"A2"},{"code":"URY","name":"乌拉圭","class":"C1"},{"code":"UZB","name":"乌兹别克斯坦","class":"D1"},{"code":"VUT","name":"瓦努阿图","class":"D1"},{"code":"VEN","name":"委内瑞拉","class":"D2"},{"code":"VNM","name":"越南","class":"C1"},{"code":"YEM","name":"也门","class":"E"},{"code":"ZMB","name":"赞比亚","class":"D1"},{"code":"ZWE","name":"津巴布韦","class":"E"}],"territories":[{"code":"HKG","name":"香港","class":"B1"},{"code":"MAC","name":"澳门","class":"B2"},{"code":"PSE","name":"巴勒斯坦","class":"D2"},{"code":"TWN","name":"台湾","class":"B1"},{"code":"901","name":"塞卜泰(休达)","class":"D2"},{"code":"ESH","name":"西撒哈拉","class":"D2"},{"code":"902","name":"马约特岛","class":"D2"},{"code":"903","name":"加那利群岛","class":"D1"},{"code":"REU","name":"留尼汪","class":"B2"},{"code":"904","name":"梅利利亚","class":"D2"},{"code":"VAT","name":"梵蒂冈城","class":"B2"},{"code":"GIB","name":"直布罗陀","class":"C2"},{"code":"ABW","name":"阿鲁巴岛","class":"B2"},{"code":"905","name":"博内尔","class":"D2"},{"code":"GUF","name":"法属圭亚那","class":"B2"},{"code":"GLP","name":"瓜德罗普岛","class":"D2"},{"code":"ANT","name":"荷属安地列斯群岛","class":"C2"},{"code":"CYM","name":"开曼群岛","class":"B2"},{"code":"906","name":"库腊索岛","class":"D2"},{"code":"MTQ","name":"马提尼克岛","class":"D2"},{"code":"MSR","name":"蒙特塞拉特","class":"D2"},{"code":"PRI","name":"波多黎各","class":"B2"},{"code":"907","name":"萨巴","class":"D2"},{"code":"908","name":"圣马丁岛","class":"D2"},{"code":"TCA","name":"特克斯和凯科斯群岛","class":"D2"},{"code":"VGB","name":"英属维尔京群岛","class":"B2"},{"code":"VIR","name":"美属维尔京群岛","class":"C1"},{"code":"GRL","name":"格陵兰","class":"C1"},{"code":"BMU","name":"百慕大群岛","class":"B2"},{"code":"PYF","name":"法属波利尼西亚","class":"D1"},{"code":"909","name":"盖比群岛","class":"D2"},{"code":"COK","name":"库克群岛","class":"D2"},{"code":"NFK","name":"诺福克岛","class":"D2"},{"code":"910","name":"社会群岛","class":"D2"},{"code":"911","name":"土阿莫土群岛","class":"D2"},{"code":"NCL","name":"新喀里多尼亚","class":"D1"},{"code":"912","name":"马恩岛","class":"B2"},{"code":"913","name":"诺曼底群岛","class":"B2"}],"chinaRef":[{"code":"CHN","name":"中国","class":"B2"}]},"contacts":[{"id":"id_mwuhp7uhibcvt","type":"claims","name":"赵婉君","company":"","phone":"","ext":"9714","email":"zhaowj_gd@","address":"","note":""},{"id":"id_mwud3dlp10hpy","type":"customer","name":"陈鹏漠","company":"广东省广告集团股份有限公司","phone":"18588641166","ext":"","email":"chenpengmo@gimc.cn","address":"广东省广州市海珠区新港东路996号保利世界贸易中心G座24楼","note":"陈鹏漠\nTEL:18588641166\nE-mail：chenpengmo@gimc.cn\n广东省广告集团股份有限公司/财务部\n广东省广州市海珠区新港东路996号保利世界贸易中心G座24楼"},{"id":"id_mwoaf5cv4y3mn","type":"customer","name":"熊庭英","company":"广州英诏日用品进出口有限公司","phone":"13533322263","ext":"","email":"yaya@inzocare.com","address":"广州市越秀区环市中路301-303号新泓汇商贸城2楼B11-B13","note":""},{"id":"id_mwnd2b965osac","type":"customer","name":"张智","company":"广州环球自行车工业有限公司","phone":"020-82211970","ext":"","email":"zhangzhi@uccbikes.com","address":"广州环球自行车工业有限公司 广州经济技术开发区淡水三街1号","note":""},{"id":"id_mwnbdb0odx32m","type":"claims","name":"张艳兰","company":"","phone":"","ext":"9622","email":"zhangyl@","address":"","note":""},{"id":"id_mwnbdb0o3pru7","type":"claims","name":"陆丽欣","company":"","phone":"","ext":"8156","email":"lulx_gd@","address":"","note":""},{"id":"id_mwnbdb0o8ki7g","type":"claims","name":"黄娜","company":"","phone":"","ext":"8064","email":"huangn@","address":"","note":""},{"id":"id_mwnbdb0oa95f5","type":"claims","name":"谢智筠","company":"","phone":"","ext":"8147","email":"xiezj@","address":"","note":""},{"id":"id_mwnbdb0oe0z7k","type":"claims","name":"柳雅琪","company":"","phone":"","ext":"8172","email":"liuyaqi@","address":"","note":""},{"id":"id_mwnbdb0ozevrb","type":"claims","name":"梁燕铃","company":"","phone":"","ext":"9708","email":"liangyl_gd@","address":"","note":""},{"id":"id_mwnbdb0od7ki0","type":"claims","name":"朱文婷","company":"","phone":"","ext":"9635","email":"zhuwt_gd@","address":"","note":""}],"policies":[]};
-const LS_KEY = "sinosure_policy_db_v2";
+const DEFAULT = {"reference": {"countries": [{"code": "AFG", "name": "阿富汗", "class": "D2"}, {"code": "ALB", "name": "阿尔巴尼亚", "class": "C1"}, {"code": "DZA", "name": "阿尔及利亚", "class": "C2"}, {"code": "AND", "name": "安道尔", "class": "B1"}, {"code": "AGO", "name": "安哥拉", "class": "D1"}, {"code": "ATG", "name": "安提瓜和巴布达", "class": "C2"}, {"code": "ARG", "name": "阿根廷", "class": "D1"}, {"code": "ARM", "name": "亚美尼亚", "class": "C1"}, {"code": "AUS", "name": "澳大利亚", "class": "A2"}, {"code": "AUT", "name": "奥地利", "class": "A2"}, {"code": "AZE", "name": "阿塞拜疆", "class": "C2"}, {"code": "BHS", "name": "巴哈马", "class": "C1"}, {"code": "BHR", "name": "巴林", "class": "B2"}, {"code": "BGD", "name": "孟加拉国", "class": "C2"}, {"code": "BRB", "name": "巴巴多斯", "class": "B2"}, {"code": "BLR", "name": "白俄罗斯", "class": "C2"}, {"code": "BEL", "name": "比利时", "class": "A2"}, {"code": "BLZ", "name": "伯利兹", "class": "C2"}, {"code": "BEN", "name": "贝宁", "class": "D1"}, {"code": "BTN", "name": "不丹", "class": "D1"}, {"code": "BOL", "name": "玻利维亚", "class": "C2"}, {"code": "BIH", "name": "波斯尼亚和黑塞哥维那", "class": "C1"}, {"code": "BWA", "name": "博茨瓦纳", "class": "B2"}, {"code": "BRA", "name": "巴西", "class": "C2"}, {"code": "BRN", "name": "文莱达鲁萨兰国", "class": "B2"}, {"code": "BGR", "name": "保加利亚", "class": "C1"}, {"code": "BFA", "name": "布基纳法索", "class": "D2"}, {"code": "BDI", "name": "布隆迪", "class": "D2"}, {"code": "KHM", "name": "柬埔寨", "class": "C2"}, {"code": "CMR", "name": "喀麦隆", "class": "D1"}, {"code": "CAN", "name": "加拿大", "class": "A2"}, {"code": "CPV", "name": "佛得角", "class": "C1"}, {"code": "CAF", "name": "中非共和国", "class": "E"}, {"code": "TCD", "name": "乍得", "class": "D2"}, {"code": "CHL", "name": "智利", "class": "B1"}, {"code": "COL", "name": "哥伦比亚", "class": "C2"}, {"code": "COM", "name": "科摩罗", "class": "D2"}, {"code": "COG", "name": "刚果", "class": "D2"}, {"code": "COD", "name": "刚果民主共和国", "class": "D2"}, {"code": "CRI", "name": "哥斯达黎加", "class": "C1"}, {"code": "CIV", "name": "科特迪瓦", "class": "D1"}, {"code": "HRV", "name": "克罗地亚", "class": "B2"}, {"code": "CUB", "name": "古巴", "class": "D2"}, {"code": "CYP", "name": "塞浦路斯", "class": "C1"}, {"code": "CZE", "name": "捷克共和国", "class": "B1"}, {"code": "DNK", "name": "丹麦", "class": "A2"}, {"code": "DJI", "name": "吉布提", "class": "D1"}, {"code": "DMA", "name": "多米尼克", "class": "C1"}, {"code": "DOM", "name": "多米尼加共和国", "class": "C2"}, {"code": "TMP", "name": "东帝汶", "class": "D2"}, {"code": "ECU", "name": "厄瓜多尔", "class": "D1"}, {"code": "EGY", "name": "埃及", "class": "C2"}, {"code": "SLV", "name": "萨尔瓦多", "class": "C2"}, {"code": "GNQ", "name": "赤道几内亚", "class": "D1"}, {"code": "ERI", "name": "厄立特里亚", "class": "D1"}, {"code": "EST", "name": "爱沙尼亚", "class": "B2"}, {"code": "ETH", "name": "埃塞俄比亚", "class": "D1"}, {"code": "FJI", "name": "斐济", "class": "C2"}, {"code": "FIN", "name": "芬兰", "class": "A2"}, {"code": "FRA", "name": "法国", "class": "A2"}, {"code": "GAB", "name": "加蓬", "class": "D1"}, {"code": "GMB", "name": "冈比亚", "class": "D2"}, {"code": "GEO", "name": "格鲁吉亚", "class": "C1"}, {"code": "DEU", "name": "德国", "class": "A2"}, {"code": "GHA", "name": "加纳", "class": "D1"}, {"code": "GRC", "name": "希腊", "class": "C1"}, {"code": "GRD", "name": "格林纳达", "class": "C2"}, {"code": "GTM", "name": "危地马拉", "class": "C2"}, {"code": "GIN", "name": "几内亚", "class": "D2"}, {"code": "GNB", "name": "几内亚比绍", "class": "D2"}, {"code": "GUY", "name": "圭亚那", "class": "C2"}, {"code": "HTI", "name": "海地", "class": "D2"}, {"code": "HND", "name": "洪都拉斯", "class": "D1"}, {"code": "HUN", "name": "匈牙利", "class": "B2"}, {"code": "ISL", "name": "冰岛", "class": "B1"}, {"code": "IND", "name": "印度", "class": "C1"}, {"code": "IDN", "name": "印度尼西亚", "class": "C2"}, {"code": "IRN", "name": "伊朗伊斯兰共和国", "class": "C2"}, {"code": "IRQ", "name": "伊拉克", "class": "D1"}, {"code": "IRL", "name": "爱尔兰", "class": "B1"}, {"code": "ISR", "name": "以色列", "class": "B1"}, {"code": "ITA", "name": "意大利", "class": "B2"}, {"code": "JAM", "name": "牙买加", "class": "C1"}, {"code": "JPN", "name": "日本", "class": "A2"}, {"code": "JOR", "name": "约旦", "class": "C1"}, {"code": "KAZ", "name": "哈萨克斯坦", "class": "C2"}, {"code": "KEN", "name": "肯尼亚", "class": "D1"}, {"code": "KIR", "name": "基里巴斯共和国", "class": "D1"}, {"code": "PRK", "name": "朝鲜民主主义人民共和国", "class": "D2"}, {"code": "KOR", "name": "大韩民国", "class": "B2"}, {"code": "KWT", "name": "科威特", "class": "B2"}, {"code": "KGZ", "name": "吉尔吉斯斯坦", "class": "D2"}, {"code": "LAO", "name": "老挝人民民主共和国", "class": "C2"}, {"code": "LVA", "name": "拉脱维亚", "class": "C1"}, {"code": "LBN", "name": "黎巴嫩", "class": "C2"}, {"code": "LSO", "name": "莱索托", "class": "D1"}, {"code": "LBR", "name": "利比里亚", "class": "D2"}, {"code": "LBY", "name": "阿拉伯利比亚民众国", "class": "D2"}, {"code": "LIE", "name": "列支敦士登", "class": "B1"}, {"code": "LTU", "name": "立陶宛", "class": "B2"}, {"code": "LUX", "name": "卢森堡", "class": "A1"}, {"code": "MKD", "name": "马其顿共和国", "class": "C1"}, {"code": "MDG", "name": "马达加斯加", "class": "D1"}, {"code": "MWI", "name": "马拉维", "class": "D2"}, {"code": "MYS", "name": "马来西亚", "class": "B2"}, {"code": "MDV", "name": "马尔代夫", "class": "C2"}, {"code": "MLI", "name": "马里", "class": "D2"}, {"code": "MLT", "name": "马耳他", "class": "B2"}, {"code": "MHL", "name": "马绍尔群岛", "class": "D2"}, {"code": "MRT", "name": "毛里塔尼亚", "class": "D2"}, {"code": "MUS", "name": "毛里求斯", "class": "B2"}, {"code": "MEX", "name": "墨西哥", "class": "B2"}, {"code": "FSM", "name": "密克罗尼西亚联邦", "class": "D1"}, {"code": "MDA", "name": "摩尔多瓦", "class": "C1"}, {"code": "MCO", "name": "摩纳哥", "class": "B1"}, {"code": "MNG", "name": "蒙古", "class": "D1"}, {"code": "MNE", "name": "黑山共和国", "class": "C2"}, {"code": "MAR", "name": "摩洛哥", "class": "C1"}, {"code": "MOZ", "name": "莫桑比克", "class": "D2"}, {"code": "MMR", "name": "缅甸", "class": "D1"}, {"code": "NAM", "name": "纳米比亚", "class": "C1"}, {"code": "NRU", "name": "瑙鲁", "class": "D1"}, {"code": "NPL", "name": "尼泊尔", "class": "C2"}, {"code": "NLD", "name": "荷兰", "class": "B1"}, {"code": "NZL", "name": "新西兰", "class": "A2"}, {"code": "NIC", "name": "尼加拉瓜", "class": "C2"}, {"code": "NER", "name": "尼日尔", "class": "D2"}, {"code": "NGA", "name": "尼日利亚", "class": "D2"}, {"code": "NOR", "name": "挪威", "class": "A2"}, {"code": "OMN", "name": "阿曼", "class": "B2"}, {"code": "PAK", "name": "巴基斯坦", "class": "D1"}, {"code": "PLW", "name": "帕劳", "class": "D2"}, {"code": "PAN", "name": "巴拿马", "class": "C1"}, {"code": "PNG", "name": "巴布亚新几内亚", "class": "C2"}, {"code": "PRY", "name": "巴拉圭", "class": "C2"}, {"code": "PER", "name": "秘鲁", "class": "C1"}, {"code": "PHL", "name": "菲律宾", "class": "C1"}, {"code": "POL", "name": "波兰", "class": "B2"}, {"code": "PRT", "name": "葡萄牙", "class": "B2"}, {"code": "QAT", "name": "卡塔尔", "class": "B2"}, {"code": "ROU", "name": "罗马尼亚", "class": "B2"}, {"code": "RUS", "name": "俄罗斯联邦", "class": "C2"}, {"code": "RWA", "name": "卢旺达", "class": "D2"}, {"code": "KNA", "name": "圣基茨和尼维斯", "class": "D1"}, {"code": "LCA", "name": "圣卢西亚", "class": "D1"}, {"code": "VCT", "name": "圣文森特和格林纳丁斯", "class": "D1"}, {"code": "WSM", "name": "萨摩亚", "class": "C2"}, {"code": "SMR", "name": "圣马力诺", "class": "B2"}, {"code": "STP", "name": "圣多美和普林西比", "class": "D2"}, {"code": "SAU", "name": "沙特阿拉伯", "class": "B2"}, {"code": "SEN", "name": "塞内加尔", "class": "D1"}, {"code": "SRB", "name": "塞尔维亚共和国", "class": "C1"}, {"code": "SYC", "name": "塞舌尔", "class": "C2"}, {"code": "SLE", "name": "塞拉利昂", "class": "D2"}, {"code": "SGP", "name": "新加坡", "class": "A1"}, {"code": "SVK", "name": "斯洛伐克", "class": "B2"}, {"code": "SVN", "name": "斯洛文尼亚", "class": "B2"}, {"code": "SLB", "name": "所罗门群岛", "class": "D2"}, {"code": "SOM", "name": "索马里", "class": "E"}, {"code": "ZAF", "name": "南非", "class": "C1"}, {"code": "SSD", "name": "南苏丹", "class": "D2"}, {"code": "ESP", "name": "西班牙", "class": "B1"}, {"code": "LKA", "name": "斯里兰卡", "class": "C2"}, {"code": "SDN", "name": "苏丹", "class": "D2"}, {"code": "SUR", "name": "苏里南", "class": "D1"}, {"code": "SWZ", "name": "斯威士兰", "class": "D1"}, {"code": "SWE", "name": "瑞典", "class": "A2"}, {"code": "CHE", "name": "瑞士", "class": "A1"}, {"code": "SYR", "name": "阿拉伯叙利亚共和国", "class": "D2"}, {"code": "TJK", "name": "塔吉克斯坦", "class": "D2"}, {"code": "TZA", "name": "坦桑尼亚联合共和国", "class": "D1"}, {"code": "THA", "name": "泰国", "class": "B2"}, {"code": "TGO", "name": "多哥", "class": "D2"}, {"code": "TON", "name": "汤加", "class": "C2"}, {"code": "TTO", "name": "特利尼达和多巴哥", "class": "C1"}, {"code": "TUN", "name": "突尼斯", "class": "C2"}, {"code": "TUR", "name": "土耳其", "class": "C2"}, {"code": "TKM", "name": "土库曼斯坦", "class": "D1"}, {"code": "TUV", "name": "图瓦卢", "class": "D2"}, {"code": "UGA", "name": "乌干达", "class": "D1"}, {"code": "UKR", "name": "乌克兰", "class": "D1"}, {"code": "ARE", "name": "阿拉伯联合酋长国", "class": "B2"}, {"code": "GBR", "name": "大不列颠及北爱尔兰联合王国", "class": "A2"}, {"code": "USA", "name": "美利坚合众国", "class": "A2"}, {"code": "URY", "name": "乌拉圭", "class": "C1"}, {"code": "UZB", "name": "乌兹别克斯坦", "class": "D1"}, {"code": "VUT", "name": "瓦努阿图", "class": "D1"}, {"code": "VEN", "name": "委内瑞拉", "class": "D2"}, {"code": "VNM", "name": "越南", "class": "C1"}, {"code": "YEM", "name": "也门", "class": "E"}, {"code": "ZMB", "name": "赞比亚", "class": "D1"}, {"code": "ZWE", "name": "津巴布韦", "class": "E"}], "territories": [{"code": "HKG", "name": "香港", "class": "B1"}, {"code": "MAC", "name": "澳门", "class": "B2"}, {"code": "PSE", "name": "巴勒斯坦", "class": "D2"}, {"code": "TWN", "name": "台湾", "class": "B1"}, {"code": "901", "name": "塞卜泰(休达)", "class": "D2"}, {"code": "ESH", "name": "西撒哈拉", "class": "D2"}, {"code": "902", "name": "马约特岛", "class": "D2"}, {"code": "903", "name": "加那利群岛", "class": "D1"}, {"code": "REU", "name": "留尼汪", "class": "B2"}, {"code": "904", "name": "梅利利亚", "class": "D2"}, {"code": "VAT", "name": "梵蒂冈城", "class": "B2"}, {"code": "GIB", "name": "直布罗陀", "class": "C2"}, {"code": "ABW", "name": "阿鲁巴岛", "class": "B2"}, {"code": "905", "name": "博内尔", "class": "D2"}, {"code": "GUF", "name": "法属圭亚那", "class": "B2"}, {"code": "GLP", "name": "瓜德罗普岛", "class": "D2"}, {"code": "ANT", "name": "荷属安地列斯群岛", "class": "C2"}, {"code": "CYM", "name": "开曼群岛", "class": "B2"}, {"code": "906", "name": "库腊索岛", "class": "D2"}, {"code": "MTQ", "name": "马提尼克岛", "class": "D2"}, {"code": "MSR", "name": "蒙特塞拉特", "class": "D2"}, {"code": "PRI", "name": "波多黎各", "class": "B2"}, {"code": "907", "name": "萨巴", "class": "D2"}, {"code": "908", "name": "圣马丁岛", "class": "D2"}, {"code": "TCA", "name": "特克斯和凯科斯群岛", "class": "D2"}, {"code": "VGB", "name": "英属维尔京群岛", "class": "B2"}, {"code": "VIR", "name": "美属维尔京群岛", "class": "C1"}, {"code": "GRL", "name": "格陵兰", "class": "C1"}, {"code": "BMU", "name": "百慕大群岛", "class": "B2"}, {"code": "PYF", "name": "法属波利尼西亚", "class": "D1"}, {"code": "909", "name": "盖比群岛", "class": "D2"}, {"code": "COK", "name": "库克群岛", "class": "D2"}, {"code": "NFK", "name": "诺福克岛", "class": "D2"}, {"code": "910", "name": "社会群岛", "class": "D2"}, {"code": "911", "name": "土阿莫土群岛", "class": "D2"}, {"code": "NCL", "name": "新喀里多尼亚", "class": "D1"}, {"code": "912", "name": "马恩岛", "class": "B2"}, {"code": "913", "name": "诺曼底群岛", "class": "B2"}], "chinaRef": [{"code": "CHN", "name": "中国", "class": "B2"}]}, "contacts": [], "policies": []};
+const LS_KEY = "sinosure_policy_db_v3";
 
 const CUST_FIELDS = [
   ["nameCN","客户名称（中文）",true],["nameEN","客户名称（英文）",false],
@@ -281,11 +313,11 @@ let state = null;
 
 function defaultFirstId(){return DEFAULT.policies[0]?DEFAULT.policies[0].policyId:null;}
 function loadState(){
-  let saved={userPolicies:[],buyers:[],currentPolicyId:null,contacts:null};
+  let saved={userPolicies:[],buyers:[],currentPolicyId:null,contacts:null,staff:null};
   try{
     const raw=localStorage.getItem(LS_KEY);
     if(raw){const o=JSON.parse(raw);saved={userPolicies:o.userPolicies||[],buyers:o.buyers||[],currentPolicyId:o.currentPolicyId||null,
-      contacts:Array.isArray(o.contacts)?o.contacts:null};}
+      contacts:Array.isArray(o.contacts)?o.contacts:null,staff:o.staff&&Array.isArray(o.staff.部门列表)?o.staff:null};}
   }catch(e){}
   if(!saved.contacts) saved.contacts=JSON.parse(JSON.stringify(DEFAULT.contacts||[]));
   if(!combinedPolicies(saved).some(p=>p.policyId===saved.currentPolicyId)){
@@ -297,12 +329,45 @@ function combinedPolicies(saved){
   return [...DEFAULT.policies, ...(saved?saved.userPolicies:state.userPolicies)];
 }
 function persist(){
-  localStorage.setItem(LS_KEY, JSON.stringify({userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts,currentPolicyId:state.currentPolicyId}));
+  localStorage.setItem(LS_KEY, JSON.stringify({userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts,currentPolicyId:state.currentPolicyId,staff:state.staff||null}));
 }
 function currentPolicy(){ return combinedPolicies().find(p=>p.policyId===state.currentPolicyId)||combinedPolicies()[0]; }
 function isBuiltin(id){ return DEFAULT.policies.some(p=>p.policyId===id); }
 function uid(){ return "u"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ---------- 产品大类 / 子类归类 ----------
+const SUBCLASS_META={
+  SCH:{label:"短期出口综合险（SCH）",cat:"贸易险"},
+  SSM:{label:"中小企业综合险（SSM）",cat:"贸易险"},
+  国内贸易险:{label:"国内贸易信用险",cat:"贸易险"},
+  海外投资股权:{label:"海外投资股权保险",cat:"项目险"},
+  海外投资债权:{label:"海外投资债权保险",cat:"项目险"},
+  中长期买方信贷:{label:"中长期出口买方信贷保险",cat:"项目险"},
+  中长期卖方信贷:{label:"中长期出口卖方信贷保险",cat:"项目险"}
+};
+function legacySubclass(p){
+  const pt=p.productType||"";
+  if(pt==="国内贸易信用保险")return "国内贸易险";
+  if(pt.includes("中小企业"))return "SSM";
+  if(pt==="海外投资股权保险")return "海外投资股权";
+  if(pt.includes("债权"))return "海外投资债权";
+  if(pt.includes("买方信贷"))return "中长期买方信贷";
+  if(pt.includes("卖方信贷"))return "中长期卖方信贷";
+  return "SCH";
+}
+function subclassOf(p){ return p.subclass||legacySubclass(p); }
+function categoryOf(p){ return p.category||(SUBCLASS_META[subclassOf(p)]||{}).cat||"贸易险"; }
+function subclassLabel(p){ return p.subclassLabel||(SUBCLASS_META[subclassOf(p)]||{}).label||p.productType||""; }
+function isProject(p){ return categoryOf(p)==="项目险"; }
+function isDomestic(p){ return subclassOf(p)==="国内贸易险"; }
+function metaName(p){
+  const m=p.meta||{};
+  return m.insuredCN||(m.insured&&m.insured[0]&&m.insured[0].name)||(m.applicant&&m.applicant.name)||"未命名保单";
+}
+const TAB_SCOPE={overview:"all",fee:"trade",country:"trade",buyers:"trade",terms:"all",customers:"all",contacts:"all",data:"all"};
+function tabAvailable(p,tab){ if(!p)return true; const s=TAB_SCOPE[tab]; return s==="all"||(s==="trade"&&!isProject(p)); }
+
 
 // ---------- 保单到期状态 ----------
 function parsePolicyEnd(p){
@@ -328,8 +393,12 @@ function policyStatus(p){
 function renderPolicyBar(){
   const bar=document.getElementById("policyBar");
   const list=combinedPolicies();
+  if(!list.length){
+    bar.innerHTML=`<div class="sel-row"><span class="muted">当前暂无保单：请将 policies.json 与本页面放在同一目录后刷新，或在「数据备份」页导入保单 JSON。</span></div>`;
+    return;
+  }
   const cur=currentPolicy(), m=cur.meta;
-  const isDom=cur.productType==="国内贸易信用保险";
+  const cat=categoryOf(cur);
   const st=policyStatus(cur);
   const sumCls=st.state==="expired"?"warn-expired":st.state==="soon"?"warn-soon":"";
   const stTag=st.state==="expired"?'<span class="st-tag expired">已过期</span>'
@@ -338,22 +407,27 @@ function renderPolicyBar(){
     ?`<div class="warn-line expired">🔴 本保单已过期（截止 ${st.endText}），请核对并更新保单数据。</div>`
     :st.state==="soon"
     ?`<div class="warn-line soon">🟡 本保单将于 ${st.endText} 到期（剩 ${st.days} 天），请及时续保或更新台账。</div>`:"";
+  const grouped={贸易险:[],项目险:[]};
+  list.forEach(p=>{(grouped[categoryOf(p)]||grouped["贸易险"]).push(p);});
+  const opt=p=>{
+    const pm=p.meta, ps=policyStatus(p);
+    const prefix=ps.state==="expired"?"🔴 已过期 · ":ps.state==="soon"?`🟡 剩${ps.days}天 · `:"";
+    return `<option value="${p.policyId}" ${p.policyId===state.currentPolicyId?'selected':''}>${prefix}${esc(pm.policyNo)} · ${esc(pm.insuredCN)}（${esc(subclassOf(p))}）</option>`;
+  };
   bar.innerHTML=`<div class="sel-row">
       <label class="label" for="policySelect">当前保单：</label>
-      <select id="policySelect">${list.map(p=>{
-        const pm=p.meta;
-        const dom=p.productType==="国内贸易信用保险";
-        const ps=policyStatus(p);
-        const prefix=ps.state==="expired"?"🔴 已过期 · ":ps.state==="soon"?`🟡 剩${ps.days}天 · `:"";
-        return `<option value="${p.policyId}" ${p.policyId===state.currentPolicyId?'selected':''}>${prefix}${esc(pm.policyNo)} · ${esc(pm.insuredCN)}（${dom?"国内险":"出口险"}）</option>`;
-      }).join("")}</select>
+      <select id="policySelect">
+        <optgroup label="贸易险（${grouped["贸易险"].length}）">${grouped["贸易险"].map(opt).join("")}</optgroup>
+        <optgroup label="项目险（${grouped["项目险"].length}）">${grouped["项目险"].map(opt).join("")}</optgroup>
+      </select>
       <button class="btn ghost" id="barAdd">＋ 新增客户保单</button>
     </div>
     <div class="cur-summary ${sumCls}">
-      <span class="pt-tag ${isDom?'dom':'exp'}">${esc(cur.productType)}</span>
+      <span class="cat-tag ${cat==="项目险"?"project":"trade"}">${esc(cat)}</span>
+      <span class="sub-tag">${esc(subclassLabel(cur))}</span>
       ${stTag}
       <b>${esc(m.insuredCN)}</b>${isBuiltin(cur.policyId)?'<span class="tag-builtin">内置</span>':''}
-      <span class="muted">${esc(m.policyNo)} · ${esc(m.period)} · 最高赔偿限额 ${esc(m.maxIndemnity)} · ${esc(m.businessType||"")}</span>
+      <span class="muted">${esc(m.policyNo)} · ${esc(m.period||m.committedPeriod||"")}${m.maxIndemnity?` · 最高赔偿限额 ${esc(m.maxIndemnity)}`:""}${m.businessType?` · ${esc(m.businessType)}`:""}</span>
     </div>${warnLine}`;
   document.getElementById("policySelect").onchange=e=>switchPolicy(e.target.value);
   document.getElementById("barAdd").onclick=()=>openCust(null);
@@ -373,6 +447,16 @@ document.querySelectorAll("#tabs button").forEach(b=>{
     renderCurrentTab();
   };
 });
+function refreshTabs(){
+  const p=currentPolicy();
+  document.querySelectorAll("#tabs button").forEach(b=>{
+    b.style.display=tabAvailable(p,b.dataset.page)?"":"none";
+  });
+  const activeBtn=document.querySelector("#tabs button.active");
+  if(activeBtn && !tabAvailable(p,activeBtn.dataset.page)){
+    document.querySelector('[data-page=overview]').click();
+  }
+}
 function renderCurrentTab(){
   const active=document.querySelector("#tabs button.active").dataset.page;
   if(active==="overview")renderOverview();
@@ -384,12 +468,15 @@ function renderCurrentTab(){
   else if(active==="contacts")renderContacts();
   else if(active==="data")renderDataStat();
 }
-function renderAll(){ renderPolicyBar(); renderCurrentTab(); }
+function renderAll(){ renderPolicyBar(); refreshTabs(); renderCurrentTab(); }
 
 // ---------- 概览 ----------
 function renderOverview(){
-  const p=currentPolicy(), m=p.meta, el=document.getElementById("overviewWrap");
-  const isDom=p.productType==="国内贸易信用保险";
+  const p=currentPolicy(), el=document.getElementById("overviewWrap");
+  if(!p){ el.innerHTML=`<div class="empty" style="padding:24px">暂无保单数据，请在「数据备份」页导入保单 JSON。</div>`; return; }
+  const m=p.meta;
+  if(isProject(p)){ renderProjectOverview(p,m,el); return; }
+  const isDom=isDomestic(p);
   const metaKeys=isDom?[
     ["insuredCN","被保险人（中文）"],["insuredEN","被保险人（英文）"],["address","注册地址"],
     ["creditCode","统一社会信用代码"],["period","保险期间"],["sumInsured","投保金额"],
@@ -481,9 +568,116 @@ function renderOverview(){
   el.innerHTML=html;
 }
 
+// ---------- 项目险概览（股权 / 债权 / 买方信贷） ----------
+function projKv(label,val,wide){
+  if(val===null||val===undefined||val==="")return "";
+  return `<div class="kv" ${wide?'style="grid-column:1/-1"':''}><div class="k">${esc(label)}</div><div class="v">${esc(val)}</div></div>`;
+}
+function projTable(heads,rows){
+  return `<div class="scroll"><table><thead><tr>${heads.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>`+
+    rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")+`</tbody></table></div>`;
+}
+function renderProjectOverview(p,m,el){
+  const sub=subclassOf(p);
+  const terms=(m.specialTerms||p.specialTerms||[]);
+  let html="";
+
+  if(sub==="中长期买方信贷"){
+    // ① 银团被保险人
+    html+=`<div class="card"><h2>① 银团被保险人（出口方银行）</h2>`+
+      projTable(["被保险人","贷款份额"],(m.insured||[]).map(x=>[x.name,x.share||""]))+`</div>`;
+    // ② 投保人 / 借款人 / 担保人
+    const app=m.applicant||{}, bor=m.borrower||{};
+    html+=`<div class="card"><h2>② 投保人 · 借款人 · 担保人</h2><div class="grid">`+
+      projKv("投保人",app.name)+projKv("投保日期",app.date)+
+      projKv("借款人",bor.name,true)+projKv("借款人地址",bor.address,true)+
+      `</div>`+
+      ((m.guarantors||[]).length?`<div class="muted" style="margin:10px 0 6px">担保人（连带责任）</div>`+
+        projTable(["担保人","担保比例"],m.guarantors.map(g=>[g.name,g.share||""])):"")+`</div>`;
+    // ③ 贷款协议
+    const la=m.loanAgreement||{};
+    html+=`<div class="card"><h2>③ 贷款协议摘要</h2><div class="grid">`+
+      projKv("协议名称及编号",`${la.name||""} ${la.no||""}`,true)+
+      projKv("签署日期",la.signDate)+projKv("生效条件",la.effective,true)+
+      projKv("贷款期限",la.term)+projKv("贷款利率",la.rate)+projKv("贷款金额",la.amount)+
+      `</div></div>`;
+    // ④ 出口项目
+    const ep=m.exportProject||{};
+    html+=`<div class="card"><h2>④ 出口项目摘要</h2><div class="grid">`+
+      projKv("项目所在国",ep.hostCountry)+projKv("中国成分比例",ep.chineseContent)+
+      projKv("商务合同金额",ep.contractAmount)+projKv("合同签署日期",ep.contractSignDate)+
+      projKv("出口方",ep.exporter,true)+projKv("进口方",ep.importer,true)+
+      `</div></div>`;
+    // ⑤ 承保与保费
+    html+=`<div class="card"><h2>⑤ 承保风险 · 承保金额 · 保费</h2>
+      <div class="grid">`+
+      projKv("承保金额",m.insuredAmount)+projKv("保单货币",m.currency)+
+      projKv("保险费率",m.rate)+projKv("保险费",m.premium)+
+      projKv("保费支付人",m.premiumPayer)+projKv("责任终止日期",m.liabilityEndDate||m.committedPeriod)+
+      `</div>`+
+      `<div class="muted" style="margin:10px 0 6px">承保风险及赔偿比例</div>`+
+      projTable(["承保风险","赔偿比例"],(m.coveredRisks||[]).map(r=>[r.risk,r.ratio]))+
+      `<div class="muted" style="margin:10px 0 6px">最高赔偿限额：<b>${esc(m.maxIndemnity||"—")}</b></div>`+
+      (Array.isArray(m.premiumSchedule)&&m.premiumSchedule.length?`<div class="muted" style="margin:6px 0">缴费计划</div>`+
+        projTable(["期次","保险费金额","最迟交费日期"],m.premiumSchedule.map(s=>[s.installment,s.amount,s.deadline])):"")+
+      `</div>`;
+  }else{
+    // 股权 / 债权 投资保险
+    html+=`<div class="card"><h2>① 被保险人 / 投保人 / 项目企业</h2>`;
+    html+=`<div class="muted" style="margin:4px 0 8px">被保险人</div>`+
+      projTable(["名称","地址"],(m.insured||[]).map(x=>[x.name,x.address||""]));
+    const app=m.applicant||{};
+    html+=`<div class="grid" style="margin-top:12px">`+
+      projKv("投保人",app.name)+projKv("投保日期",app.date)+`</div>`;
+    const pc=m.projectCompany||{};
+    html+=`<div class="grid" style="margin-top:12px">`+
+      projKv("项目企业",pc.name,true)+projKv("项目企业地址",pc.address,true)+`</div>`;
+    if((m.chineseShareholders||[]).length){
+      html+=`<div class="muted" style="margin:10px 0 6px">中方股东</div>`+
+        projTable(["股东"],m.chineseShareholders.map(x=>[x.name]));
+    }
+    html+=`</div>`;
+
+    html+=`<div class="card"><h2>② 投资 / 融资情况</h2><div class="grid">`+
+      projKv("东道国",m.hostCountry)+projKv("承诺保险责任期",m.committedPeriod)+
+      projKv("项目情况",m.projectDesc,true)+`</div>`;
+    const inv=m.insuredInvestment||{}, det=(p.extra&&p.extra.insuredInvestmentDetail)||{};
+    const invRows=Object.keys(inv).filter(k=>inv[k]).map(k=>[k,det[k]||(inv[k]?"已承保":"")]);
+    if(invRows.length) html+=`<div class="muted" style="margin:10px 0 6px">承保投资标的</div>`+projTable(["标的","金额 / 说明"],invRows);
+    if(m.loanAgreement){
+      const la=m.loanAgreement;
+      html+=`<div class="muted" style="margin:10px 0 6px">融资协议</div><div class="grid">`+
+        projKv("协议名称及编号",`${la.name||""} ${la.no||""}`,true)+
+        projKv("签署日期",la.signDate)+projKv("生效条件",la.effective)+
+        projKv("贷款金额",la.amount)+
+        projKv("被保险债权",m.insuredClaim||"",true)+`</div>`;
+    }
+    html+=`</div>`;
+
+    html+=`<div class="card"><h2>③ 承保风险及赔偿比例</h2>`+
+      projTable(["承保风险","赔偿比例"],(m.coveredRisks||[]).map(r=>[r.risk,r.ratio]))+`</div>`;
+
+    html+=`<div class="card"><h2>④ 承保金额 · 费率 · 保费</h2><div class="grid">`+
+      projKv("最高承保金额",m.maxAmount,true)+projKv("保险费率",m.rate)+
+      projKv("保险费支付人",m.premiumPayer)+projKv("保单货币",m.currency)+
+      projKv("最高赔偿限额",m.maxIndemnity)+projKv("争议解决方式",m.dispute)+
+      `</div>`+
+      `<div class="muted" style="margin:10px 0 6px">赔偿比例</div>`+
+      projTable(["承保风险","赔偿比例"],(m.ratios||[]).map(r=>[r.risk,r.ratio]))+`</div>`;
+  }
+
+  if(terms.length){
+    html+=`<div class="card"><h2>⑤ 特约条款及其他约定</h2>`+terms.map(t=>
+      `<details class="term-item"><summary>${esc(t.no||"")} ${esc(t.title||"")}</summary><div class="body">${esc(t.summary||"")}</div></details>`).join("")+`</div>`;
+  }
+  el.innerHTML=html;
+}
+
 // ---------- 费率 ----------
 function renderFee(){
   const p=currentPolicy();
+  if(!p)return;
+  if(isProject(p)){ feeNote.innerHTML="项目险按项目核定费率与保费，不适用短期险阶梯费率表。"; feeTableCard.style.display="none"; feeSingle.style.display="none"; specialRateWrap.innerHTML=""; feeResult.textContent=""; return; }
   const list=p.feeSchedule||[];
   const isSingle=list.length===0&&p.rateInfo;
   feeSingle.style.display=isSingle?"block":"none";
@@ -543,6 +737,8 @@ function allRegions(){
 }
 function renderCountry(){
   const p=currentPolicy();
+  if(!p){ countryNote.innerHTML=""; countryTable.innerHTML=""; countryStat.textContent=""; return; }
+  if(isProject(p)){ countryNote.innerHTML=`当前为项目险保单「${esc(p.meta.insuredCN||(p.meta.insured&&p.meta.insured[0].name)||"")}」，海外投资 / 买方信贷业务不适用短期险国别风险分类表。`; countryTable.innerHTML=""; countryStat.textContent=""; return; }
   countryNote.innerHTML = p.productType==="国内贸易信用保险"
     ? `⚠️ 当前保单「${esc(p.meta.insuredCN)}」为国内贸易信用保险，承保境内买方，<b>不适用国别风险分类</b>；下表为出口险通用参考表，仅供其他出口保单查用。`
     : `当前保单「${esc(p.meta.insuredCN)}」适用《短期险国家（地区）风险分类表》2018版。`;
@@ -560,12 +756,22 @@ countrySearch.oninput=renderCountry; countryFilter.onchange=renderCountry;
 // ---------- 买方登记 ----------
 function renderBuyers(){
   const p=currentPolicy();
-  BUYER_FIELDS[1][1]=(p.productType==="国内贸易信用保险")?"买方所在地（省市）":"买方所在国家/地区";
+  if(!p){ buyerStat.textContent=""; buyerTable.innerHTML=`<tr><td colspan="9" class="empty">暂无保单数据。</td></tr>`; return; }
+  if(isProject(p)){ buyerStat.textContent="项目险保单不适用买方 / 信用限额登记"; buyerTable.innerHTML=`<tr><td colspan="9" class="empty">项目险以项目企业 / 借款人为承保对象，无需登记短期买方限额。</td></tr>`; return; }
+  BUYER_FIELDS[1][1]=(isDomestic(p))?"买方所在地（省市）":"买方所在国家/地区";
   const q=buyerSearch.value.trim().toLowerCase();
   let list=state.buyers.filter(b=>b.policyId===p.policyId);
   if(q)list=list.filter(b=>(b.buyerName+b.country+b.note).toLowerCase().includes(q));
   buyerStat.textContent=`当前保单共 ${list.length} 条登记`;
-  if(!list){}
+  // SSM / SCH 保单内附的已批复买方限额（PDF 摘录，只读）
+  const limits=(p.extra&&p.extra.buyerLimits)||[];
+  const limitCard=document.getElementById("limitCard"), limitTable=document.getElementById("limitTable"), limitTotal=document.getElementById("limitTotal");
+  if(limits.length){
+    limitCard.style.display="";
+    limitTotal.textContent=(p.extra&&p.extra.buyerLimitTotal)?`批复限额合计：${esc(p.extra.buyerLimitTotal)}`:``;
+    limitTable.innerHTML=`<thead><tr><th>序号</th><th>买方代码</th><th>限额申请号</th><th>支付方式</th><th>信用期限</th><th>批复限额</th><th>生效日</th></tr></thead><tbody>`+
+      limits.map(l=>`<tr><td>${esc(l.no)}</td><td>${esc(l.buyerCode)}</td><td>${esc(l.applyNo)}</td><td>${esc(l.pay)}</td><td>${esc(l.term)}</td><td>${esc(l.limit)}</td><td>${esc(l.effective)}</td></tr>`).join("")+`</tbody>`;
+  }else{ limitCard.style.display="none"; limitTable.innerHTML=""; limitTotal.textContent=""; }
   buyerTable.innerHTML=`<thead><tr><th>买方名称</th><th>国家/地区</th><th>支付方式</th><th>信用期限</th><th>批复限额</th><th>赔偿比例</th><th>生效日</th><th>备注</th><th>操作</th></tr></thead><tbody>`+
     (list.length?list.map(b=>`<tr>
       <td>${esc(b.buyerName)}</td><td>${esc(b.country)}</td><td>${esc(b.payTerm)}</td>
@@ -625,7 +831,9 @@ buyerSave.onclick=()=>{
 // ---------- 特约条款 ----------
 function renderTerms(){
   const p=currentPolicy();
-  termList.innerHTML=(p.specialTerms||[]).map(t=>
+  if(!p){ termList.innerHTML=`<div class="empty" style="padding:14px">暂无保单数据。</div>`; return; }
+  const terms=p.specialTerms||(p.meta&&p.meta.specialTerms)||[];
+  termList.innerHTML=terms.map(t=>
     `<details class="term-item"><summary>${esc(t.no)} ${esc(t.title)}</summary><div class="body">${esc(t.summary)}</div></details>`).join("")
     ||`<div class="muted">本保单暂无特约条款记录</div>`;
 }
@@ -633,19 +841,25 @@ function renderTerms(){
 // ---------- 客户台账 ----------
 function renderCustomers(){
   const q=custSearch.value.trim().toLowerCase();
+  const f=custFilter.value;
   let list=combinedPolicies();
-  if(q)list=list.filter(c=>(c.meta.insuredCN+c.meta.policyNo).toLowerCase().includes(q));
+  if(f)list=list.filter(c=>subclassOf(c)===f);
+  if(q)list=list.filter(c=>(metaName(c)+(c.meta.policyNo||"")).toLowerCase().includes(q));
   custStat.textContent=`共 ${list.length} 个客户保单`;
-  custTable.innerHTML=`<thead><tr><th>客户名称</th><th>保单号</th><th>保单期间</th><th>投保金额</th><th>最高赔偿限额</th><th>赔偿比例</th><th>最低保费</th><th>业务类型</th><th>状态</th><th>操作</th></tr></thead><tbody>`+
+  custTable.innerHTML=`<thead><tr><th>客户名称</th><th>产品分类</th><th>保单号</th><th>保单期间</th><th>投保 / 承保金额</th><th>最高赔偿限额</th><th>赔偿比例</th><th>最低保费</th><th>业务类型</th><th>状态</th><th>操作</th></tr></thead><tbody>`+
     list.map(c=>{
       const m=c.meta, built=isBuiltin(c.policyId);
       const st=policyStatus(c);
       const rowCls=st.state==="expired"?"row-expired":st.state==="soon"?"row-soon":"";
       const stBadge=st.state==="expired"?'<span class="st-tag expired">已过期</span>'
         :st.state==="soon"?`<span class="st-tag soon">剩 ${st.days} 天</span>`:'<span class="muted">正常</span>';
+      const cat=categoryOf(c), sub=subclassOf(c);
+      const sum=m.sumInsured||m.maxAmount||m.insuredAmount||"";
+      const period=m.period||m.committedPeriod||"";
       return `<tr class="${rowCls}">
-        <td>${esc(m.insuredCN)}${m.insuredEN?`<div class="muted">${esc(m.insuredEN)}</div>`:""}${built?'<span class="tag-builtin">内置只读</span>':""}</td>
-        <td>${esc(m.policyNo)}</td><td>${esc(m.period)}</td><td>${esc(m.sumInsured)}</td>
+        <td>${esc(metaName(c))}${m.insuredEN?`<div class="muted">${esc(m.insuredEN)}</div>`:""}${built?'<span class="tag-builtin">内置只读</span>':""}</td>
+        <td><span class="cat-tag ${cat==="项目险"?"project":"trade"}">${esc(cat)}</span><div class="muted">${esc(subclassLabel(c))}</div></td>
+        <td>${esc(m.policyNo)}</td><td>${esc(period)}</td><td>${esc(sum)}</td>
         <td>${esc(m.maxIndemnity)}</td><td>${esc(m.ratio||"")}</td><td>${esc(m.minPremium||"")}</td>
         <td>${esc(m.businessType||"")}</td>
         <td>${stBadge}</td>
@@ -665,6 +879,7 @@ function renderCustomers(){
   });
 }
 custSearch.oninput=renderCustomers;
+custFilter.onchange=renderCustomers;
 
 let editingCust=null;
 function openCust(id){
@@ -713,38 +928,80 @@ function matchPolicy(company){
     return a&&(a===c||a.includes(c)||c.includes(a));
   })||null;
 }
+function staffAll(){ return (state&&state.staff&&Array.isArray(state.staff.部门列表))?state.staff.部门列表:[]; }
+function staffCount(){ return staffAll().reduce((s,d)=>s+(d.人员||[]).length,0); }
+function staffMatch(p,d,q){ return [d.部门名称,p.姓名,p.职务,p.直线电话,p.IP电话,p.手机号码,p.外网邮箱,p.内网邮箱].join(" ").toLowerCase().includes(q); }
+function hitStaffCount(q){ if(!q)return staffCount(); return staffAll().reduce((s,d)=>s+(d.人员||[]).filter(p=>staffMatch(p,d,q)).length,0); }
+function renderStaff(q, visible){
+  if(!visible){ staffMeta.textContent=""; staffTable.innerHTML=""; return; }
+  const staff=state.staff;
+  if(!staff||!Array.isArray(staff.部门列表)||!staff.部门列表.length){
+    staffMeta.textContent="未加载到内部员工通讯录（contacts.json）。";
+    staffTable.innerHTML='<tbody><tr><td colspan="8" class="empty">暂无员工数据</td></tr></tbody>';
+    return;
+  }
+  const deps=staff.部门列表;
+  let rows=[], totalPeople=0, hitPeople=0;
+  deps.forEach(dep=>{
+    let people=(dep.人员||[]).slice();
+    totalPeople+=people.length;
+    if(q)people=people.filter(p=>staffMatch(p,dep,q));
+    if(!people.length)return;
+    hitPeople+=people.length;
+    people.forEach((p,i)=>{
+      const deptCell=i===0?`<td class="nowrap" rowspan="${people.length}"><b>${esc(dep.部门名称)}</b></td>`:"";
+      rows.push(`<tr>${deptCell}
+        <td class="nowrap"><b>${esc(p.姓名)}</b></td>
+        <td>${esc(p.职务)||"—"}</td>
+        <td class="nowrap">${esc(p.直线电话)||"—"}</td>
+        <td class="nowrap">${esc(p.IP电话)||"—"}</td>
+        <td class="nowrap">${esc(p.手机号码)||"—"}</td>
+        <td class="nowrap">${esc(p.外网邮箱)||"—"}</td>
+        <td class="nowrap">${esc(p.内网邮箱)||"—"}</td></tr>`);
+    });
+  });
+  staffMeta.textContent=`${esc(staff.公司名称||"")}　${esc(staff.公司地址||"")}　总机 ${esc(staff.总机||"")}　更新于 ${esc(staff.更新时间||"")}；共 ${deps.length} 个部门 ${totalPeople} 人${q?`，命中 ${hitPeople} 人`:""}`;
+  staffTable.innerHTML=`<thead><tr><th>部门</th><th>姓名</th><th>职务</th><th>直线电话</th><th>IP电话</th><th>手机</th><th>外网邮箱</th><th>内网邮箱</th></tr></thead><tbody>`+
+    (rows.join("")||`<tr><td colspan="8" class="empty">未匹配到员工</td></tr>`)+`</tbody>`;
+}
 function renderContacts(){
   const q=contactSearch.value.trim().toLowerCase(), ft=contactType.value;
+  const showOwn=ft!=="staff", showStaff=ft==="all"||ft==="staff";
   let list=(state.contacts||[]).slice();
-  if(ft!=="all")list=list.filter(c=>c.type===ft);
+  if(ft==="claims"||ft==="customer")list=list.filter(c=>c.type===ft);
   if(q)list=list.filter(c=>[c.name,c.company,c.phone,c.ext,c.email,c.address,c.note].join(" ").toLowerCase().includes(q));
   list.sort((a,b)=>String(a.type).localeCompare(String(b.type))||String(a.name).localeCompare(String(b.name),"zh"));
   const total=(state.contacts||[]).length;
   const claims=(state.contacts||[]).filter(c=>c.type==="claims").length;
-  contactStat.textContent=`共 ${total} 条（理赔 ${claims} / 客户 ${total-claims}），当前筛选 ${list.length} 条`;
-  contactTable.innerHTML=`<thead><tr><th>类型</th><th>姓名</th><th>单位</th><th>电话</th><th>分机</th><th>邮箱</th><th>地址</th><th>备注</th><th>操作</th></tr></thead><tbody>`+
-    (list.length?list.map(c=>{
-      const pol=matchPolicy(c.company);
-      const badge=c.type==="claims"
-        ? `<span style="background:#eef2ff;color:#3730a3;border-radius:10px;padding:2px 8px;font-size:12px">理赔联系人</span>`
-        : `<span style="background:#ecfdf5;color:#047857;border-radius:10px;padding:2px 8px;font-size:12px">客户联系人</span>`;
-      return `<tr>
-        <td class="nowrap">${badge}</td>
-        <td class="nowrap"><b>${esc(c.name)}</b></td>
-        <td>${esc(c.company)||"—"}${pol?`<div class="muted">保单 ${esc(pol.meta.policyNo)}</div>`:""}</td>
-        <td class="nowrap">${esc(c.phone)||"—"}</td><td class="nowrap">${esc(c.ext)||"—"}</td>
-        <td class="nowrap">${esc(c.email)||"—"}</td>
-        <td>${esc(c.address)||"—"}</td>
-        <td>${esc((c.note||"").replace(/\\n/g," / "))||"—"}</td>
-        <td class="row-actions"><button class="btn sm ghost" data-cedit="${esc(c.id)}">编辑</button> <button class="btn sm danger" data-cdel="${esc(c.id)}">删除</button></td>
-      </tr>`;}).join(""):`<tr><td colspan="9" class="empty">暂无联系人，点击「新增联系人」录入</td></tr>`)+`</tbody>`;
-  contactTable.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>openContact(b.dataset.cedit));
-  contactTable.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>{
-    if(confirm("确认删除该联系人？")){
-      state.contacts=state.contacts.filter(x=>x.id!==b.dataset.cdel);
-      persist();renderContacts();renderDataStat();
-    }
-  });
+  contactStat.textContent=`联系人 ${total} 条（理赔 ${claims} / 客户 ${total-claims}），内部员工 ${staffCount()} 人；当前 ${showOwn?list.length:0} 条联系人 / ${showStaff?hitStaffCount(q):0} 名员工`;
+  contactTable.closest(".card").style.display=showOwn?"":"none";
+  staffCard.style.display=showStaff?"":"none";
+  if(showOwn){
+    contactTable.innerHTML=`<thead><tr><th>类型</th><th>姓名</th><th>单位</th><th>电话</th><th>分机</th><th>邮箱</th><th>地址</th><th>备注</th><th>操作</th></tr></thead><tbody>`+
+      (list.length?list.map(c=>{
+        const pol=matchPolicy(c.company);
+        const badge=c.type==="claims"
+          ? `<span style="background:#eef2ff;color:#3730a3;border-radius:10px;padding:2px 8px;font-size:12px">理赔联系人</span>`
+          : `<span style="background:#ecfdf5;color:#047857;border-radius:10px;padding:2px 8px;font-size:12px">客户联系人</span>`;
+        return `<tr>
+          <td class="nowrap">${badge}</td>
+          <td class="nowrap"><b>${esc(c.name)}</b></td>
+          <td>${esc(c.company)||"—"}${pol?`<div class="muted">保单 ${esc(pol.meta.policyNo)}</div>`:""}</td>
+          <td class="nowrap">${esc(c.phone)||"—"}</td><td class="nowrap">${esc(c.ext)||"—"}</td>
+          <td class="nowrap">${esc(c.email)||"—"}</td>
+          <td>${esc(c.address)||"—"}</td>
+          <td>${esc((c.note||"").replace(/\\n/g," / "))||"—"}</td>
+          <td class="row-actions"><button class="btn sm ghost" data-cedit="${esc(c.id)}">编辑</button> <button class="btn sm danger" data-cdel="${esc(c.id)}">删除</button></td>
+        </tr>`;}).join(""):`<tr><td colspan="9" class="empty">暂无联系人，点击「新增联系人」录入</td></tr>`)+`</tbody>`;
+    contactTable.querySelectorAll("[data-cedit]").forEach(b=>b.onclick=()=>openContact(b.dataset.cedit));
+    contactTable.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=()=>{
+      if(confirm("确认删除该联系人？")){
+        state.contacts=state.contacts.filter(x=>x.id!==b.dataset.cdel);
+        persist();renderContacts();renderDataStat();
+      }
+    });
+  }
+  renderStaff(q,showStaff);
 }
 contactSearch.oninput=renderContacts; contactType.onchange=renderContacts;
 
@@ -797,7 +1054,7 @@ function mergeContacts(arr){
   return {add,upd,skip};
 }
 contactExport.onclick=()=>{
-  const payload={app:"sinosure-policy-db",exportedAt:new Date().toISOString(),count:state.contacts.length,contacts:state.contacts};
+  const payload={app:"sinosure-policy-db",exportedAt:new Date().toISOString(),count:state.contacts.length,contacts:state.contacts,staff:state.staff||null};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
@@ -811,10 +1068,13 @@ contactImport.onchange=e=>{
     try{
       const o=JSON.parse(reader.result);
       const arr=Array.isArray(o)?o:(Array.isArray(o.contacts)?o.contacts:null);
-      if(!arr)throw new Error("未找到 contacts 数组");
-      const r=mergeContacts(arr);
+      const staffIn=!Array.isArray(o)?((o.staff&&Array.isArray(o.staff.部门列表))?o.staff:(Array.isArray(o.部门列表)?o:null)):null;
+      if(!arr&&!staffIn)throw new Error("未找到 contacts 数组或 staff 部门列表");
+      let r={add:0,upd:0,skip:0};
+      if(arr)r=mergeContacts(arr);
+      if(staffIn)state.staff=staffIn;
       persist();renderContacts();renderDataStat();
-      alert(`导入完成：新增 ${r.add} 条，更新 ${r.upd} 条，跳过 ${r.skip} 条，当前共 ${state.contacts.length} 条。`);
+      alert(`导入完成：联系人新增 ${r.add}、更新 ${r.upd}、跳过 ${r.skip}（共 ${state.contacts.length} 条）${staffIn?`；内部员工 ${staffCount()} 人已载入`:''}。`);
     }catch(err){alert("导入失败："+err.message);}
     e.target.value="";
   };
@@ -824,13 +1084,19 @@ contactImport.onchange=e=>{
 // ---------- 备份 ----------
 function renderDataStat(){
   const cp=combinedPolicies();
-  dataStat.innerHTML=`当前本机记录：客户保单 <b>${cp.length}</b> 个（内置 ${DEFAULT.policies.length} + 自录 ${state.userPolicies.length}），买方登记 <b>${state.buyers.length}</b> 条，通讯录 <b>${(state.contacts||[]).length}</b> 条；参考数据：${allRegions().length} 条国家地区 + ${DEFAULT.policies.reduce((s,p)=>s+(p.feeSchedule||[]).length,0)} 档费率。`;
+  const byCat={};
+  cp.forEach(p=>{const c=categoryOf(p);byCat[c]=(byCat[c]||0)+1;});
+  const bySub={};
+  cp.forEach(p=>{const s=subclassLabel(p);bySub[s]=(bySub[s]||0)+1;});
+  const catLine=Object.entries(byCat).map(([k,v])=>`${k} ${v} 份`).join("，");
+  const subLine=Object.entries(bySub).map(([k,v])=>`${k} ${v}`).join("；");
+  dataStat.innerHTML=`当前本机记录：客户保单 <b>${cp.length}</b> 个（内置 ${DEFAULT.policies.length} + 自录 ${state.userPolicies.length}），买方登记 <b>${state.buyers.length}</b> 条，联系人 <b>${(state.contacts||[]).length}</b> 条，内部员工 <b>${staffCount()}</b> 人；参考数据：${allRegions().length} 条国家地区 + ${DEFAULT.policies.reduce((s,p)=>s+(p.feeSchedule||[]).length,0)} 档费率。<br><span class="muted">按大类：${esc(catLine)}</span><br><span class="muted">按子类：${esc(subLine)}</span>`;
 }
 document.getElementById("btnExport").onclick=()=>{
   const payload={exportedAt:new Date().toISOString(),version:2,
     reference:DEFAULT.reference,
     builtinPolicies:DEFAULT.policies.map(p=>p.policyId),
-    userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts};
+    userPolicies:state.userPolicies,buyers:state.buyers,contacts:state.contacts,staff:state.staff||null};
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
@@ -843,7 +1109,7 @@ document.getElementById("fileImport").onchange=e=>{
   reader.onload=()=>{
     try{
       const o=JSON.parse(reader.result);
-      let mergePolicies=null, backupBuyers=null, backupContacts=null;
+      let mergePolicies=null, backupBuyers=null, backupContacts=null, backupStaff=null;
       if(Array.isArray(o)){
         // 纯保单数组（policies.json 外置保单格式）
         mergePolicies=o;
@@ -855,6 +1121,7 @@ document.getElementById("fileImport").onchange=e=>{
         state.userPolicies=o.userPolicies;
         backupBuyers=o.buyers;
         backupContacts=o.contacts;
+        backupStaff=o.staff&&Array.isArray(o.staff.部门列表)?o.staff:null;
       }else{
         throw new Error("格式不正确");
       }
@@ -868,6 +1135,7 @@ document.getElementById("fileImport").onchange=e=>{
         });
         if(backupBuyers)state.buyers=backupBuyers;
         if(Array.isArray(backupContacts))state.contacts=backupContacts;
+        if(backupStaff)state.staff=backupStaff;
         if(!combinedPolicies().some(p=>p.policyId===state.currentPolicyId))state.currentPolicyId=defaultFirstId();
         persist();renderAll();
         alert(`导入成功：新增 ${add} 份，更新 ${upd} 份保单。`);
@@ -875,6 +1143,7 @@ document.getElementById("fileImport").onchange=e=>{
       }
       if(backupBuyers)state.buyers=backupBuyers;
       if(Array.isArray(backupContacts))state.contacts=backupContacts;
+      if(backupStaff)state.staff=backupStaff;
       if(!combinedPolicies().some(p=>p.policyId===state.currentPolicyId))state.currentPolicyId=defaultFirstId();
       persist();renderAll();alert("导入成功");
     }catch(err){alert("导入失败："+err.message);}
@@ -883,13 +1152,13 @@ document.getElementById("fileImport").onchange=e=>{
   reader.readAsText(f);
 };
 document.getElementById("btnReset").onclick=()=>{
-  if(confirm("将清空自录客户与买方，恢复内置省广、省纺两条参考保单，确认？")){
+  if(confirm("将清空自录客户与买方，恢复初始空白台账（无内置参考保单），确认？")){
     state.userPolicies=[];state.buyers=[];state.currentPolicyId=defaultFirstId();
     persist();renderAll();
   }
 };
 document.getElementById("btnClear").onclick=()=>{
-  if(confirm("确认清空全部自录的客户与买方数据？内置参考保单不受影响。")){
+  if(confirm("确认清空全部自录的客户与买方数据？")){
     state.userPolicies=[];state.buyers=[];persist();renderAll();
   }
 };
@@ -897,19 +1166,31 @@ document.getElementById("btnClear").onclick=()=>{
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.close).classList.remove("show"));
 document.querySelectorAll(".modal-mask").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show");}));
 
-// ---------- 启动：加载外置保单 policies.json ----------
+// ---------- 启动：保单与员工通讯录均不内置，从同目录 policies.json / contacts.json 静默加载 ----------
 function boot(){
-  fetch('policies.json')
+  let staffData=null;
+  const after=()=>{
+    state=loadState();
+    if(!(state.staff&&Array.isArray(state.staff.部门列表))) state.staff=staffData;
+    if(!combinedPolicies().some(p=>p.policyId===state.currentPolicyId))state.currentPolicyId=defaultFirstId();
+    persist(); renderPolicyBar(); refreshTabs(); renderCurrentTab();
+  };
+  const pol=fetch('policies.json')
     .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    .then(arr=>{ if(Array.isArray(arr)) DEFAULT.policies=arr; })
-    .catch(err=>{
-      console.error('policies.json 加载失败：',err);
-      alert('内置保单数据 policies.json 加载失败：'+err.message+'\n请确保 policies.json 与 index.html 位于同一目录，并通过本地服务器或已部署站点访问（直接以 file:// 双击打开可能被浏览器拦截）。');
+    .then(arr=>{ if(Array.isArray(arr)&&arr.length) DEFAULT.policies=arr; })
+    .catch(()=>{});
+  const sta=fetch('contacts.json')
+    .then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(d=>{
+      if(Array.isArray(d)){ if(d.length) DEFAULT.contacts=d; return; }
+      if(d){
+        if(Array.isArray(d.contacts)&&d.contacts.length) DEFAULT.contacts=d.contacts;
+        const s=d.staff&&Array.isArray(d.staff.部门列表)?d.staff:(Array.isArray(d.部门列表)?d:null);
+        if(s) staffData=s;
+      }
     })
-    .then(()=>{
-      state=loadState();
-      renderPolicyBar(); renderCurrentTab();
-    });
+    .catch(()=>{});
+  Promise.all([pol,sta]).then(after);
 }
 boot();
 </script>
